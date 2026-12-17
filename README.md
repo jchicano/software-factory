@@ -19,14 +19,14 @@ A personal, autonomous software factory: it understands one or more projects, pr
 
 ```mermaid
 flowchart LR
-    D[discover-opportunities] -- proposals with contracts --> K[(Kanvas)]
+    D[Discovery:<br/>discover-opportunities] -- proposals with contracts --> K[(Kanvas board)]
     H((You)) -- approve / YOLO --> K
-    K -- kanvas_sync ready --> O[Orca: worktree + OpenCode]
+    K -- ready tasks --> O[Orca worktree:<br/>OpenCode + RTK]
     O -- execute-contract --> V[verify-and-pr]
-    V -- PR + evidence --> G{factory-gate}
-    G -- tier-1 --> M[auto-merge on green CI]
-    G -- tier-2 --> R[OCR with no high findings] --> M
-    G -- tier-3 --> H
+    V -- PR + evidence --> C[Deterministic CI<br/>+ Open Code Review]
+    C --> G{Risk Gate}
+    G -- tier-1 / tier-2 --> M[Auto-merge]
+    G -- tier-3 --> S[Human sign-off]
 ```
 
 1. **Discover**: an agent scans the repo and proposes tasks on the Kanvas board, each with a contract (`goal`, `inputs`, `output`, `constraints`, `done_when`, `reversibility_tier`).
@@ -36,6 +36,44 @@ flowchart LR
 5. **Merge**: `factory-gate` labels the PR and enables auto-merge for tier-1 and tier-2 (if OCR finds nothing serious). Tier-3 waits for your sign-off.
 
 Every correction you give an agent should end up as a deterministic check (a test, a `factory.policy.json` rule, or an architecture rule), not as another line of prose.
+
+## Human governance with Kanvas
+
+Kanvas is where you steer the factory. Agents post proposals, pick up ready tasks, and report back on the board; you approve, release, and review there, and never have to prompt or chase an agent.
+
+![Kanvas dependency graph for the dummy-service pilot: Quality, Features, and Data lanes with dependency arrows, done, ready, blocked, and proposed tasks, and a YOLO badge on QA-03](docs/assets/kanvas-graph.png)
+
+*Dependency graph of the pilot (`examples/dummy-service`). Each lane is a group of tasks, and arrows point from a task to the ones that depend on it. QA-01 is done, so QA-02 is ready (To do). QA-03 is blocked by QA-02 and carries the YOLO badge: once it finishes, the chain stops for your review. FT-01 and DB-01 are proposals (dashed outline) waiting for your approval, and FT-02 stays blocked until FT-01 is approved and done.*
+
+![Kanvas board view for the dummy-service pilot, with columns for Proposed, Blocked, To do, Doing, Review, and Done](docs/assets/kanvas-board.png)
+
+*Board view of the same tasks, grouped by state. **Proposed** holds the tasks waiting for your approval, with an **Approve all** shortcut. **Review** is where finished work that needs your decision ends up: the YOLO milestone task and anything you should check before accepting it.*
+
+You step in only when it matters:
+
+- **Proposals**: approve or reject what discovery suggests.
+- **YOLO and milestones**: YOLO lets a chain run unattended until its milestone task, which then waits for you in Review.
+- **Tier-3 work**: irreversible changes always wait for your sign-off, both on the PR and on the board.
+
+See `docs/kanvas-workflow.md` for the board states and CLI commands.
+
+## Reversibility tiers
+
+The gate decides by how hard a change is to undo. The full rules are in `docs/merge-policy.md`.
+
+| Tier | Typical changes | What happens |
+|---|---|---|
+| `tier-1-auto` | Docs, tests, small local changes | Auto-merge once the deterministic CI is green |
+| `tier-2-review` | Production code, shared helpers, dependencies | Auto-merge once CI is green and Open Code Review reports no high or critical findings |
+| `tier-3-human` | Migrations, auth, security, secrets, CI, the factory itself | Never merges on its own; waits for your sign-off |
+
+## Quick commands
+
+| Command | What it does |
+|---|---|
+| `python -m factory.bootstrap ../my-project --name "My project" --kanvas` | Installs the factory (engine, skills, templates, board) into a project |
+| `make check` | Runs the full deterministic gate: lint, format, strict mypy, architecture rules, tests with coverage, and smoke |
+| `python3 .agents/skills/kanvas/kanvas.py serve` | Opens the Kanvas board of a project in the browser (run it inside the project) |
 
 ## Layout
 
