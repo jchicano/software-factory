@@ -3,7 +3,8 @@
 #
 # Usage: .factory/sync-kanvas <base-branch> [<pr-number>]
 #   With a PR number: only that PR (run when a merge triggers pull_request_target: closed).
-#   Without one: the last 30 merged factory/* PRs into <base-branch>. This catches up merges
+#   Without one: the last 30 merged factory/* PRs into <base-branch>, oldest first, so a task is
+#   credited to the first PR that delivered it. This catches up merges
 #   that never trigger a workflow, because GitHub does not start workflows for events caused by
 #   GITHUB_TOKEN (the gate's direct merge, or GitHub auto-merge enabled by the gate).
 #
@@ -47,7 +48,7 @@ list_merged() {
   else
     if [ -n "$REPO" ]; then set -- --repo "$REPO"; else set --; fi
     gh pr list "$@" --state merged --base "$BASE" --limit 30 --json number,headRefName,title,mergeCommit \
-      --jq ".[] | select(.headRefName | startswith(\"factory/\")) | $fields"
+      --jq "[.[] | select(.headRefName | startswith(\"factory/\"))] | reverse | .[] | $fields"
   fi
 }
 

@@ -124,16 +124,18 @@ def test_merged_pr_marks_its_task_done_and_pushes_once(project: Path, gh: Path) 
 
 def test_catch_up_mode_marks_every_merged_factory_pr(project: Path, gh: Path) -> None:
     (gh / "list.tsv").write_text(
-        "9\tfactory/QA-03\tbbbbbbbbbb\tQA-03: property tests\n"
+        "6\tfactory/QA-01\tcccccccccc\tQA-01: done long ago\n"
         "8\tfactory/QA-02\taaaaaaaaaa\tQA-02: docs\n"
-        "6\tfactory/QA-01\tcccccccccc\tQA-01: done long ago\n",
+        "9\tfactory/QA-02-followup\tdddddddddd\tQA-02: follow-up\n"
+        "10\tfactory/QA-03\tbbbbbbbbbb\tQA-03: property tests\n",
         encoding="utf-8",
     )
     result = sync(project, gh, "master", GH_TOKEN="not-a-real-token")  # header path; a file remote ignores it
     assert result.returncode == 0, result.stderr
-    assert remote_log(project)[0].endswith("|chore(kanvas): mark QA-03, QA-02 done after merged PRs [skip ci]")
+    assert remote_log(project)[0].endswith("|chore(kanvas): mark QA-02, QA-03 done after merged PRs [skip ci]")
     board = remote_board(project)
     assert (board["QA-02"]["state"], board["QA-03"]["state"]) == ("done", "done")
+    assert [n["text"] for n in board["QA-02"]["notes"]] == ["Merged via PR #8 (aaaaaaa)."]  # type: ignore[attr-defined]
     assert "pr list --state merged --base master" in (gh / "calls.log").read_text(encoding="utf-8")
 
 
