@@ -32,3 +32,14 @@ Replace `master` with the project's default branch.
 
 ## Human sign-off (tier-3)
 The PR gets the `factory:tier-3-human` label and a summary from the `human-signature` job. You review it, merge it yourself, and move the task from `review` to `done` in Kanvas. This is the only way migrations, security changes, or changes to the factory itself get in.
+
+## Repositories without auto-merge (private repositories on GitHub Free)
+
+Auto-merge and branch protection are not available for private repositories on GitHub Free, so `allow_auto_merge` stays `false` there. `factory-gate.yml` detects this and uses a direct merge instead:
+
+1. On `pull_request_target`, the gate classifies the PR with the base branch policy, creates the `factory:tier-*` labels if they do not exist, labels the PR, and posts (or updates) a comment with the verdict.
+2. When `factory-ci` completes successfully for a pull request, the `direct-merge` job runs from the default branch. It finds the open PR whose head is that commit, checks that the latest `factory-ci` run for the exact head commit succeeded, and re-classifies the diff with the policy of the base branch.
+3. `tier-1-auto` is squash-merged with `gh pr merge --squash --match-head-commit <head> --delete-branch`. `tier-2-review` is merged the same way only if the second opinion recorded a successful `factory/second-opinion` status for that commit. `tier-3-human` is never merged by the gate.
+4. If the head commit changed, or `factory-ci` failed or is still running, nothing is merged.
+
+Without branch protection, GitHub does not block manual merges of failing PRs; the gate itself only merges commits whose `factory-ci` run is green.
