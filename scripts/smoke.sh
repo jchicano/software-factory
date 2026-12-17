@@ -28,6 +28,12 @@ python3 .agents/skills/kanvas/kanvas.py ready
 rm c.json
 git commit -qam "plan: propose QA-01"
 
+step "needs_you sees the proposal"
+if .factory/run needs_you --no-github --exit-nonzero-if-action-needed; then
+  echo "ERROR: needs_you did not report the pending proposal" >&2
+  exit 1
+fi
+
 step "risk_gate on real branches"
 git switch -qc factory/QA-01
 mkdir -p docs && echo "# rules" > docs/rules.md

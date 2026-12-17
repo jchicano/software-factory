@@ -34,6 +34,7 @@ flowchart LR
 3. **Execute**: Orca starts OpenCode in an isolated worktree. The agent writes a failing test first, iterates on real evidence, never touches the test that judges its change, and stops if the same failure happens twice.
 4. **Verify**: unfiltered `make check` (`rtk bypass`), `risk_gate`, a second opinion from `ocr`, and a PR with evidence.
 5. **Merge**: `factory-gate` labels the PR and enables auto-merge for tier-1 and tier-2 (if OCR finds nothing serious). Tier-3 waits for your sign-off.
+6. **Close the loop**: when a `factory/<TASK-ID>` PR is merged, the gate marks the task done in `kanvas.json` with a `[skip ci]` commit, so the board always matches what shipped. `.factory/run needs_you` tells you, in one digest, everything that is waiting on you.
 
 Every correction you give an agent should end up as a deterministic check (a test, a `factory.policy.json` rule, or an architecture rule), not as another line of prose.
 
@@ -81,13 +82,14 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 factory/                 engine (Python 3.10+, standard library only)
   contract.py            validates task contracts and generates PROGRESS.md
   risk_gate.py           classifies a diff as tier-1/2/3 with explicit reasons
-  kanvas_sync.py         reads/validates kanvas.json and writes through the official Kanvas CLI
+  kanvas_sync.py         reads/validates kanvas.json, writes through the official Kanvas CLI, marks merged tasks done
+  needs_you.py           digest of what waits on you: proposals, reviews, stalled tasks, stuck or stale factory PRs
   architecture.py        layers and forbidden imports as a CI check
   ocr_gate.py            Open Code Review verdict (SARIF) for tier-2
   bootstrap.py           installs the factory into a project
 skills/                  discover-opportunities, execute-contract, verify-and-pr
 templates/
-  project/               AGENTS.md, factory.policy.json, .factory/run launcher
+  project/               AGENTS.md, factory.policy.json, .factory/run launcher, .factory/sync-kanvas
   opencode/              opencode.json (strict permissions + reviewer subagent) and setup.sh (RTK + OCR)
   orca/                  scheduled automations
   github-workflows/      factory-ci.yml and factory-gate.yml

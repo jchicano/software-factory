@@ -10,7 +10,8 @@
 | Piece | Where it lives | Responsibility |
 |---|---|---|
 | Contract | Kanvas task description (`factory-contract` block) | What to do and how it is proven |
-| `kanvas_sync` | `factory/kanvas_sync.py` | Validate the board, list ready tasks, extract contracts, write through the Kanvas CLI |
+| `kanvas_sync` | `factory/kanvas_sync.py` | Validate the board, list ready tasks, extract contracts, write through the Kanvas CLI, mark merged tasks done |
+| `needs_you` | `factory/needs_you.py` | One digest of everything waiting on a human |
 | Skills | `skills/` -> the project's `.agents/skills/` | The agent protocol: discover, execute, verify |
 | OpenCode | the project's `opencode.json` | Execute with permissions that block destructive actions |
 | Orca | automations | When work runs and in which worktree |

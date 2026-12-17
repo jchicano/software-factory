@@ -39,6 +39,7 @@ ENGINE_MODULES = (
     "kanvas_sync.py",
     "architecture.py",
     "ocr_gate.py",
+    "needs_you.py",
 )
 SKILLS = ("discover-opportunities", "execute-contract", "verify-and-pr")
 WORKFLOWS = ("factory-ci.yml", "factory-gate.yml")
@@ -69,6 +70,7 @@ def plan_files(project_name: str) -> list[Planned]:
         Planned("kanvas.json", (json.dumps(board, ensure_ascii=False, indent=2) + "\n").encode("utf-8"), managed=False),
         Planned("opencode.json", _read("templates/opencode/opencode.json"), managed=False),
         Planned(".factory/run", _read("templates/project/run"), managed=True, executable=True),
+        Planned(".factory/sync-kanvas", _read("templates/project/sync-kanvas"), managed=True, executable=True),
         Planned(".factory/.gitignore", b"work/\n__pycache__/\n", managed=True),
     ]
     files += [Planned(f".factory/factory/{m}", _read(f"factory/{m}"), managed=True) for m in ENGINE_MODULES]

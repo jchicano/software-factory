@@ -50,11 +50,11 @@ def board_variants() -> list[dict[str, Any]]:
     cyc["tasks"][1]["deps"] = ["QA-03"]
     variants.append(cyc)
     broken = copy.deepcopy(base)
-    broken["groups"].append({"id": "bad id", "name": "Mal"})
+    broken["groups"].append({"id": "bad id", "name": "Bad"})
     broken["groups"].append({"id": "QA", "name": "Dup"})
     broken["tasks"].append({"id": "QA-01", "title": "dup", "state": "todo", "deps": ["QA-99", "QA-01"]})
-    broken["tasks"].append({"id": "x1", "title": "id malo", "state": "later", "group": "ZZ", "deps": []})
-    broken["tasks"].append({"id": "FT-09", "title": "pronto", "state": "done", "deps": ["FT-01"]})
+    broken["tasks"].append({"id": "x1", "title": "bad id", "state": "later", "group": "ZZ", "deps": []})
+    broken["tasks"].append({"id": "FT-09", "title": "early", "state": "done", "deps": ["FT-01"]})
     variants.append(broken)
     return variants
 

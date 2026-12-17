@@ -36,3 +36,11 @@ esac
   --provider opencode --repo "$REPO" --disabled --json \
   --precheck "KANVAS_BOARD=$BOARD .factory/run kanvas_sync ready --json | grep -q '\"id\"'" \
   --prompt "export KANVAS_BOARD=$BOARD. Follow the execute-contract skill for the first task from .factory/run kanvas_sync ready, then the verify-and-pr skill. One task per run."
+
+# Digest: once per weekday, only if something waits on you (needs_you exits 1 when it does).
+"$ORCA" automations create \
+  --name "factory: needs you digest" \
+  --trigger weekdays --time 18:00 --timezone "$TZ_NAME" \
+  --provider opencode --repo "$REPO" --disabled --json \
+  --precheck "KANVAS_BOARD=$BOARD .factory/run needs_you --exit-nonzero-if-action-needed >/dev/null; test \$? -eq 1" \
+  --prompt "export KANVAS_BOARD=$BOARD. Run .factory/run needs_you and reply with its output exactly as printed, adding nothing. Do not change any file, task, or pull request."

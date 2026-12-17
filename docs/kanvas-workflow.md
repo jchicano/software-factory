@@ -6,6 +6,7 @@ Kanvas 0.5 stores the plan in `kanvas.json` (format 1) and requires agents to ch
 |---|---|
 | Agents | Propose, start ready tasks, finish or pause their own tasks, add notes and dependencies |
 | You | Approve proposals, change approved tasks, accept (`done`) or send back with feedback, turn on YOLO |
+| The gate | Mark a task `done` when its `factory/<TASK-ID>` pull request is merged |
 
 ## Contracts on the board
 `kanvas_sync propose` turns JSON contracts into proposals through `kanvas.py batch`. The description starts with what you need to decide (goal, deliverable, risk, done criteria) and ends with the `factory-contract` block that agents read.
@@ -28,6 +29,14 @@ In the pilot, QA-03 has YOLO: QA-02 runs and closes on its own, and QA-03 comes 
 
 ## One board for many worktrees
 Each Orca worktree has its own copy of `kanvas.json`. Export `KANVAS_BOARD=/absolute/path/to/main-checkout/kanvas.json` in the automations so every agent writes to the board you see in the browser. The Kanvas CLI uses a lock and atomic writes, so this is safe in parallel. Commit `kanvas.json` from the main checkout whenever you want to record the plan's history.
+
+## Merged pull requests close their tasks
+A pull request from a `factory/<TASK-ID>` branch (or titled `<TASK-ID>: ...`) is the delivery of that task. When it is merged, `factory-gate` runs `.factory/sync-kanvas`, which calls `.factory/run kanvas_sync mark-merged --branch factory/<TASK-ID> --pr <n> --sha <merge commit>`. That moves the task to `done` through the project's own Kanvas code (same lock and serialization as the CLI), adds the note "Merged via PR #<n> (<short sha>)." and pushes `chore(kanvas): mark <TASK-ID> done after PR #<n> [skip ci]` to the default branch.
+
+The merge is the decision: for tier-1 and tier-2 the gate made it under your policy, and for tier-3 you made it yourself. Unknown tasks, tasks already `done`, branches that do not name a task, and projects without `kanvas.json` are skipped, so running it twice changes nothing.
+
+## What needs you
+`.factory/run needs_you` prints one digest: proposals to approve, finished work in `review`, tasks in `doing` with no update for `--stale-days` (default 3, judged from the task's latest timestamp: creation, start, or note), tier-3 PRs, and tier-2 or other factory PRs that are stuck (blocked, failing, conflicting) or stale. With `--exit-nonzero-if-action-needed` it exits 1 when there is something to do, which is how the Orca digest automation decides whether to run.
 
 ## Viewing the board
 ```bash

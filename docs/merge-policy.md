@@ -31,7 +31,7 @@ Replace `master` with the project's default branch.
 5. PRs from forks are ignored.
 
 ## Human sign-off (tier-3)
-The PR gets the `factory:tier-3-human` label and a summary from the `human-signature` job. You review it, merge it yourself, and move the task from `review` to `done` in Kanvas. This is the only way migrations, security changes, or changes to the factory itself get in.
+The PR gets the `factory:tier-3-human` label and a summary from the `human-signature` job. You review it and merge it yourself; the `sync-kanvas` job then moves the task to `done` in Kanvas. This is the only way migrations, security changes, or changes to the factory itself get in.
 
 ## Repositories without auto-merge (private repositories on GitHub Free)
 
@@ -43,3 +43,13 @@ Auto-merge and branch protection are not available for private repositories on G
 4. If the head commit changed, or `factory-ci` failed or is still running, nothing is merged.
 
 Without branch protection, GitHub does not block manual merges of failing PRs; the gate itself only merges commits whose `factory-ci` run is green.
+
+## Kanvas sync after a merge
+
+When a `factory/<TASK-ID>` PR is merged, its task becomes `done` in `kanvas.json` on the default branch, through `.factory/sync-kanvas`:
+
+- A merge by a person triggers the `sync-kanvas` job (`pull_request_target: closed`). It checks out the base branch, never the PR, without persisted credentials.
+- Merges made with `GITHUB_TOKEN` do not start workflows, so `direct-merge` and the `second-opinion` merge run the sync themselves. `direct-merge` also catches up the last 30 merged factory PRs, which covers GitHub auto-merge enabled by the gate: those tasks are synced on the next `factory-ci` run.
+- The commit is `chore(kanvas): mark <TASK-ID> done after PR #<n> [skip ci]`, pushed with the job's token (in memory only) and retried if the branch moved. Pushes made with `GITHUB_TOKEN` start no workflows, so there is no CI loop.
+- Commit identity: the `FACTORY_GIT_NAME` and `FACTORY_GIT_EMAIL` repository variables, or else the repository owner's GitHub noreply address.
+- With branch protection that blocks direct pushes to the default branch, the push fails and the job reports it; allow `github-actions` to push, or accept tasks by hand.
