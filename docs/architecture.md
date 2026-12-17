@@ -1,0 +1,32 @@
+# Architecture
+
+## Principles
+- **CI replaces your manual review.** If a rule matters, it is a deterministic check (a test, a `factory.policy.json` rule, an architecture rule). The prose in `AGENTS.md` is a map, not a law.
+- **The loop iterates on real evidence**: tests and runs of the real surface, never the agent's confidence. The agent cannot edit the test that judges its change.
+- **Your involvement depends on how hard the change is to undo**, not on how hard it is to make (see `merge-policy.md`).
+- **Write to the board only through its CLI.** Kanvas enforces the workflow; the factory never edits `kanvas.json` by hand.
+
+## Pieces
+| Piece | Where it lives | Responsibility |
+|---|---|---|
+| Contract | Kanvas task description (`factory-contract` block) | What to do and how it is proven |
+| `kanvas_sync` | `factory/kanvas_sync.py` | Validate the board, list ready tasks, extract contracts, write through the Kanvas CLI |
+| Skills | `skills/` -> the project's `.agents/skills/` | The agent protocol: discover, execute, verify |
+| OpenCode | the project's `opencode.json` | Execute with permissions that block destructive actions |
+| Orca | automations | When work runs and in which worktree |
+| `make check` | the project's Makefile | The deterministic gate |
+| `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
+| `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
+| `factory-gate.yml` | the project's `.github/workflows/` | Labeling, second opinion, and auto-merge |
+
+## Why the engine is vendored
+`bootstrap` copies `factory/` into each project's `.factory/factory/` and adds the `.factory/run` launcher. Workflows and agents then need nothing installed and no access to this repo (which is private), and each project's history records the engine version it uses. `bootstrap --check` detects outdated copies.
+
+## Engine independence
+Contracts, skills, policy, and Kanvas sync do not depend on OpenCode: the engine only shows up in `opencode.json` and in the Orca automations. Switching to another worker (pi, for example) means changing those two templates.
+
+## Loop security
+- The gate uses `pull_request_target` and takes the policy, classifier, and workflow from the base branch, so a PR cannot lower its own risk. It never runs code from the PR.
+- Touching `.github/`, `.factory/`, `factory.policy.json`, `opencode.json`, or the skills is `tier-3-human`.
+- The token agents push with should not have the `workflows` permission, so they cannot push changes to `.github/workflows/` at all.
+- `opencode.json` denies `git push --force`, pushes to `main` or `master`, `gh pr merge`, `gh secret`, `gh api`, `rm -rf`, and edits to the governance files.

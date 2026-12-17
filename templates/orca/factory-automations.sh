@@ -1,0 +1,38 @@
+#!/bin/sh
+# Create the factory's Orca automations for a repo, DISABLED.
+# Test them with "orca automations run <id>" and enable them with "orca automations edit <id> --enabled".
+#
+# Usage: templates/orca/factory-automations.sh <repo-selector> <absolute-path-to-kanvas.json> [timezone]
+#   repo-selector: the one from "orca repo list" (e.g. id:abc123 or the name)
+#   kanvas.json:   the one in the main checkout; every worktree shares that live board
+# On Linux the CLI is called orca-ide: ORCA=orca-ide templates/orca/factory-automations.sh ...
+set -eu
+
+if [ $# -lt 2 ]; then
+  echo "usage: $0 <repo-selector> <absolute-path-to-kanvas.json> [timezone]" >&2
+  exit 2
+fi
+REPO=$1
+BOARD=$2
+TZ_NAME=${3:-Europe/Madrid}
+ORCA=${ORCA:-orca}
+
+case "$BOARD" in
+  /*) ;;
+  *) echo "the board path must be absolute: $BOARD" >&2; exit 2 ;;
+esac
+
+# Discovery: once per weekday, propose typed work; nothing runs without your approval.
+"$ORCA" automations create \
+  --name "factory: discover opportunities" \
+  --trigger weekdays --time 08:00 --timezone "$TZ_NAME" \
+  --provider opencode --repo "$REPO" --disabled --json \
+  --prompt "export KANVAS_BOARD=$BOARD. Follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code."
+
+# Execution: hourly, only if there are unblocked tasks; each run opens its own isolated worktree.
+"$ORCA" automations create \
+  --name "factory: execute contracts" \
+  --trigger hourly --timezone "$TZ_NAME" \
+  --provider opencode --repo "$REPO" --disabled --json \
+  --precheck "KANVAS_BOARD=$BOARD .factory/run kanvas_sync ready --json | grep -q '\"id\"'" \
+  --prompt "export KANVAS_BOARD=$BOARD. Follow the execute-contract skill for the first task from .factory/run kanvas_sync ready, then the verify-and-pr skill. One task per run."

@@ -1,0 +1,38 @@
+[project]
+name = "software-factory"
+version = "0.1.0"
+description = "Autonomous software factory: Kanvas (governance) + Orca (orchestration) + OpenCode (execution) + deterministic CI and a risk gate."
+requires-python = ">=3.10"
+readme = "README.md"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["examples/dummy-service/.factory", "examples/dummy-service/.agents"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C90"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # allow non-ASCII punctuation and symbols in text
+
+[tool.ruff.lint.mccabe]
+max-complexity = 25
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["factory", "examples/dummy-service/src", "tests"]
+mypy_path = "examples/dummy-service/src:tests"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "examples/dummy-service/tests"]
+pythonpath = [".", "tests", "examples/dummy-service/src"]
+addopts = "-q --strict-markers --import-mode=importlib"
+
+[tool.coverage.run]
+branch = true
+source = ["factory", "examples/dummy-service/src/dummy_service"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
