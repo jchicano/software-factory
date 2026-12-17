@@ -137,4 +137,4 @@ What you should see: QA-02 moves to `doing` and, when finished, straight to `don
 python -m factory.bootstrap ../my-project --name "My project" --kanvas
 ```
 
-Then: define `make check` in the project (the deterministic gate), adjust `factory.policy.json` (sensitive paths and, if relevant, the `architecture` key), enable auto-merge and branch protection on GitHub, and add the OCR secrets. `--update` refreshes the engine and skills without touching anything you customized; `--check` lets CI detect an outdated copy.
+Then: define `make check` in the project (the deterministic gate), adjust `factory.policy.json` (sensitive paths and, if relevant, the `architecture` key), enable auto-merge and branch protection on GitHub, and add the OCR secrets. `--update` refreshes the engine, skills, and `factory-*` workflows without touching anything you customized (`AGENTS.md`, `factory.policy.json`, `kanvas.json`, `opencode.json`); `--check` lets CI detect an outdated copy. Customize behavior through the policy and `make check`, not by editing the `factory-*` workflows, which `--update` overwrites.

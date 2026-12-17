@@ -51,17 +51,32 @@ def test_existing_files_are_kept_and_updates_are_explicit(tmp_path: Path, capsys
     assert (tmp_path / "AGENTS.md").read_text(encoding="utf-8") == "# Mine\n"
 
     engine = tmp_path / ".factory" / "factory" / "risk_gate.py"
-    engine.write_text("# viejo\n", encoding="utf-8")
+    engine.write_text("# old\n", encoding="utf-8")
     (tmp_path / "factory.policy.json").write_text("{}\n", encoding="utf-8")
     assert main([str(tmp_path), "--check"]) == 1
     assert "outdated  .factory/factory/risk_gate.py" in capsys.readouterr().out
     assert main([str(tmp_path), "--update", "--dry-run"]) == 0
-    assert engine.read_text(encoding="utf-8") == "# viejo\n"
+    assert engine.read_text(encoding="utf-8") == "# old\n"
     assert main([str(tmp_path), "--update"]) == 0
     assert main([str(tmp_path), "--check"]) == 0
     assert (tmp_path / "factory.policy.json").read_text(encoding="utf-8") == "{}\n"  # seed: not overwritten
     assert main([str(tmp_path), "--force"]) == 0
     assert (tmp_path / "AGENTS.md").read_text(encoding="utf-8").startswith("# " + tmp_path.name)
+
+
+def test_update_propagates_workflow_fixes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Regression: CI and gate fixes in the factory must reach projects that are already connected."""
+    main([str(tmp_path)])
+    gate = tmp_path / ".github" / "workflows" / "factory-gate.yml"
+    template = bootstrap.FACTORY_ROOT / "templates" / "github-workflows" / "factory-gate.yml"
+    gate.write_text("name: factory-gate\n# an older copy\n", encoding="utf-8")
+    capsys.readouterr()
+    assert main([str(tmp_path), "--check"]) == 1
+    assert "outdated  .github/workflows/factory-gate.yml" in capsys.readouterr().out
+    assert main([str(tmp_path), "--update"]) == 0
+    assert "update    .github/workflows/factory-gate.yml" in capsys.readouterr().out
+    assert gate.read_bytes() == template.read_bytes()
+    assert main([str(tmp_path), "--check"]) == 0
 
 
 def test_agents_md_hint_is_silent_when_already_linked(tmp_path: Path) -> None:

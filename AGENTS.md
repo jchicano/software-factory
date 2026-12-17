@@ -13,7 +13,7 @@ A short map; the details live in `docs/`. Read only what your task needs.
 ## Code
 - `factory/`: engine in Python 3.10+ using only the standard library (it is vendored into target projects). No runtime dependencies.
 - `skills/` and `templates/`: what `factory.bootstrap` copies into each project.
-- `examples/dummy-service/`: pilot with the factory installed. If you change `factory/` or `skills/`, run `python -m factory.bootstrap examples/dummy-service --update`.
+- `examples/dummy-service/`: pilot with the factory installed. If you change `factory/`, `skills/`, or `templates/github-workflows/`, run `python -m factory.bootstrap examples/dummy-service --update`.
 
 ## Rules
 - `make check` must be green before any commit (lint, format, strict mypy, architecture, tests with coverage >= 90%, and smoke).

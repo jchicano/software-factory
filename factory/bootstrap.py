@@ -8,7 +8,8 @@ Creates in the project (without overwriting anything that exists, unless `--forc
 - `opencode.json`: strict OpenCode permissions + Open Code Review plugin.
 - `.agents/skills/<skill>/SKILL.md`: factory skills (OpenCode reads them from there).
 - `.factory/`: copy of the engine (`.factory/run <module>`), standard library only.
-- `.github/workflows/factory-ci.yml` and `factory-gate.yml`.
+- `.github/workflows/factory-ci.yml` and `factory-gate.yml`: managed like the engine, so `--update`
+  propagates CI and gate fixes to connected projects and `--check` reports an outdated copy.
 
     python -m factory.bootstrap ../my-project --name "My project"
     python -m factory.bootstrap ../my-project --update   # refresh the engine and skills
@@ -73,7 +74,7 @@ def plan_files(project_name: str) -> list[Planned]:
     files += [Planned(f".factory/factory/{m}", _read(f"factory/{m}"), managed=True) for m in ENGINE_MODULES]
     files += [Planned(f".agents/skills/{s}/SKILL.md", _read(f"skills/{s}/SKILL.md"), managed=True) for s in SKILLS]
     files += [
-        Planned(f".github/workflows/{wf}", _read(f"templates/github-workflows/{wf}"), managed=False) for wf in WORKFLOWS
+        Planned(f".github/workflows/{wf}", _read(f"templates/github-workflows/{wf}"), managed=True) for wf in WORKFLOWS
     ]
     return files
 
@@ -142,8 +143,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--name", help="project name (defaults to the folder name)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--force", action="store_true", help="also overwrite seed files")
-    mode.add_argument("--update", action="store_true", help="refresh only the managed engine and skills")
-    mode.add_argument("--check", action="store_true", help="exit 1 if the engine or skills are outdated")
+    mode.add_argument("--update", action="store_true", help="refresh only the managed engine, skills, and workflows")
+    mode.add_argument("--check", action="store_true", help="exit 1 if the engine, skills, or workflows are outdated")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--kanvas", action="store_true", help="run kanvas init to install its skill and CLI")
     args = parser.parse_args(argv)
@@ -160,7 +161,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if stale:
             print("run: python -m factory.bootstrap <project> --update")
         else:
-            print("OK: engine and skills are up to date")
+            print("OK: engine, skills, and workflows are up to date")
         return 1 if stale else 0
 
     had_agents = (project / "AGENTS.md").is_file()
