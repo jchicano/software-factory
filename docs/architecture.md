@@ -19,6 +19,12 @@
 | `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
 | `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
 | `factory-gate.yml` | the project's `.github/workflows/` | Labeling, second opinion, and auto-merge |
+| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, per-run evidence |
+| `lessons` | `factory/lessons.py`, `.factory/lessons.md` | Curated lessons captured from repeated failures |
+| `recover` | `factory/recover.py` | Crash recovery and idempotent delivery through pull requests |
+| `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed |
+| `judge_check` | `factory/judge_check.py` + `factory-ci.yml` | Tests a PR touches must be able to fail, and must not be weakened |
+| `doctor` | `factory/doctor.py` | Readiness report for the panel |
 
 ## Why the engine is vendored
 `bootstrap` copies `factory/` into each project's `.factory/factory/` and adds the `.factory/run` launcher. Workflows and agents then need nothing installed and no access to this repo (which is private), and each project's history records the engine version it uses. `bootstrap --check` detects outdated copies.

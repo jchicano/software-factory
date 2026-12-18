@@ -84,6 +84,12 @@ factory/                 engine (Python 3.10+, standard library only)
   risk_gate.py           classifies a diff as tier-1/2/3 with explicit reasons
   kanvas_sync.py         reads/validates kanvas.json, writes through the official Kanvas CLI, marks merged tasks done
   needs_you.py           digest of what waits on you: proposals, reviews, stalled tasks, stuck or stale factory PRs
+  attempts.py            attempts, stall detection, time budget, and per-run evidence
+  lessons.py             curated lessons captured from repeated failures
+  recover.py             crash recovery and idempotent delivery through pull requests
+  review_check.py        criterion-by-criterion review verdict, fail-closed
+  judge_check.py         tests a PR touches must be able to fail, and must not be weakened
+  doctor.py              readiness report for the panel
   architecture.py        layers and forbidden imports as a CI check
   ocr_gate.py            Open Code Review verdict (SARIF) for tier-2
   bootstrap.py           installs the factory into a project
@@ -94,7 +100,7 @@ templates/
   orca/                  scheduled automations
   github-workflows/      factory-ci.yml and factory-gate.yml
 examples/dummy-service/  pilot: an order service with the factory already installed
-docs/                    architecture, contract, merge policy, OpenCode, Kanvas
+docs/                    architecture, contract, merge policy, OpenCode, Kanvas, loop, decisions
 ```
 
 The default branch of this repo is `master`. Target projects may use `master` or `main`; the OpenCode permissions deny pushes to both.

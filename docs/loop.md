@@ -1,0 +1,112 @@
+# The task loop: attempts, stalls, budgets, recovery, and lessons
+
+The human supervises from a panel: the Kanvas board, the needs-you digest, and Orca. The loop is
+built so that every stop reaches that panel by itself, with a short reason and a link to the
+evidence. Nobody has to write a prompt to find out what happened.
+
+## Attempts
+The agent records the start and the end of every attempt:
+
+```bash
+.factory/run attempts start QA-02
+.factory/run attempts record QA-02 --status failed --kind tests --message "test_total fails" --log check.log
+.factory/run attempts record QA-02 --status passed
+```
+
+The history is stored in `.factory/state/attempts/QA-02.json`, next to the board, so it survives
+crashes and is shared by every worktree when `KANVAS_BOARD` points at the main checkout. If
+`start` finds an attempt that never ended, the previous session crashed: the same attempt is
+resumed instead of counting a new one.
+
+## Stall and budget
+- **STALL**: an attempt fails with the same failure as the one before it. Two failures are the
+  same when they have the same kind and the same first line after ignoring numbers, timings, and
+  addresses.
+- **BUDGET**: the task used its time (`--budget-minutes`, default 90, counted over attempts) or
+  its attempts (`--max-attempts`, default 4).
+- **BLOCKED**: the agent recorded `--status blocked` because it needs a decision.
+
+When a task stops, the loop posts the reason on the task. If the task is in progress, it uses the
+Kanvas `ask` command, so the board shows the task as "waiting for the human" with the reason and
+the evidence path, for example: `STALL: the same failure happened twice in a row (tests: ...).
+Evidence: .factory/runs/QA-02/a2-...`. `needs_you` lists open questions and stopped tasks.
+After you answer on the board, `.factory/run attempts reset QA-02` lets the task start again.
+
+Exit codes: 0 continue, 3 stopped, 2 usage or state error.
+
+## Evidence
+Each attempt writes `.factory/runs/<TASK>/a<n>-<time>/`:
+- `run.json`: status, timings, branch and commit, kind, message, decision, and the previous failure;
+- `output.log`: the command output, when `--log` is given;
+- `SUMMARY.md`: a one-screen summary.
+
+Both `.factory/state/` and `.factory/runs/` are ignored by git.
+
+## Crash recovery and delivery idempotency
+`.factory/run recover QA-02` compares the task state, the local branch, the remote branch, and
+the pull requests for `factory/QA-02`, and prints the next step:
+
+| Next step | Meaning |
+|---|---|
+| `start` / `continue` | not started, or in progress without a pushed branch |
+| `push` | the local branch has commits that are not pushed |
+| `open-pr` | the branch is pushed but no PR exists (a crash between push and PR) |
+| `finish-task` | the PR is open but the task is still in progress (a crash before `finish`) |
+| `wait-for-gate` | the PR is open and the task is in review |
+| `sync-board` | the PR is merged but the task is not done |
+| `needs-you` | duplicate open PRs, or a PR closed without merging |
+| `done` | nothing to do |
+
+`--apply` performs only the steps that are safe to repeat: handing over a task whose PR is open,
+marking done a task whose PR is merged, and posting `needs-you` cases on the board. It never
+pushes and never opens a PR, so it cannot duplicate either. `recover --all` checks every task in
+progress, which suits the start of an automation.
+
+The digest does not wait for anyone to run `recover`: when it reads the open pull requests, it
+lists a task that is still in progress while its PR is open, and a task with two open PRs, under
+"Deliveries interrupted by a crash", with the PR link.
+
+Pull requests are read with `gh` when it is installed and signed in, otherwise from the GitHub
+API with `GITHUB_TOKEN` or `GH_TOKEN`.
+
+## Criterion-by-criterion review
+The independent reviewer answers each `done_when` criterion and gives a final verdict:
+
+```text
+FACTORY_CRITERION 1: PASS - tests/test_totals.py covers it
+FACTORY_CRITERION 2: FAIL - no evidence that the rule is documented
+FACTORY_REVIEW: FAIL
+```
+
+`.factory/run review_check --contract <contract.json> --review <review.txt> --task QA-02` passes
+only if every criterion is answered once and passes, and the final verdict is PASS. Otherwise it
+fails, and with `--task` it posts the problems on the board as a question.
+
+## Test integrity
+CI runs test integrity on pull requests as its own job, `test-integrity`. It copies the test
+files the PR adds or changes onto the base commit and runs `make check` there; if that passes,
+the tests do not prove the change and the PR is rejected. Two exceptions and additions:
+- Test-only and characterization tasks (the PR changes only test files, or the task contract says
+  "Tests only") get a warning instead, because their new tests are meant to pass on existing code.
+- Deleted test files, removed assertions, and added skips, xfails, or silencers in test files are
+  always rejected.
+
+A rejection makes the `test-integrity` check fail, so the PR is not merged, and `needs_you`
+lists it under "Pull requests rejected by test integrity" with a link to the run, whose log ends
+with a `TEST-INTEGRITY:` line giving the reason. Other failed checks are listed under "Pull
+requests with failing checks".
+
+## Lessons
+`.factory/lessons.md` is committed with the project. Each lesson has an id, a status
+(`active` or `superseded`, with dates), and evidence. Failed attempts are captured as candidates
+automatically; when the same failure happens in two different tasks, or three times, it becomes a
+lesson with all its evidence. `lessons check-candidates` lists active lessons seen at least three
+times: those should become a deterministic check. The `discover-opportunities` and
+`execute-contract` skills read the lessons.
+
+## Doctor
+`.factory/run doctor` prints a short readiness report: Python, git, the vendored engine and
+whether it is up to date, the board, the lessons file, the workflows, and the tasks the loop
+stopped. Markdown by default, JSON with `--format json`; exit 1 when something is broken.
+When the engine, the board, or the lessons file is broken, `needs_you` adds a `Doctor:` note
+to the digest.

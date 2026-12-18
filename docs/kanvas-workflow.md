@@ -36,7 +36,7 @@ A pull request from a `factory/<TASK-ID>` branch (or titled `<TASK-ID>: ...`) is
 The merge is the decision: for tier-1 and tier-2 the gate made it under your policy, and for tier-3 you made it yourself. Unknown tasks, tasks already `done`, branches that do not name a task, and projects without `kanvas.json` are skipped, so running it twice changes nothing.
 
 ## What needs you
-`.factory/run needs_you` prints one digest: proposals to approve, finished work in `review`, tasks in `doing` with no update for `--stale-days` (default 3, judged from the task's latest timestamp: creation, start, or note), tier-3 PRs, and tier-2 or other factory PRs that are stuck (blocked, failing, conflicting) or stale. With `--exit-nonzero-if-action-needed` it exits 1 when there is something to do, which is how the Orca digest automation decides whether to run.
+`.factory/run needs_you` prints one digest: proposals to approve, finished work in `review`, tasks in `doing` with no update for `--stale-days` (default 3, judged from the task's latest timestamp: creation, start, or note), tier-3 PRs, and tier-2 or other factory PRs that are stuck (blocked, failing, conflicting) or stale. It also lists tasks whose agent asked you a question, and tasks the loop stopped (stalled, out of budget, blocked), with the reason and the evidence path (see `loop.md`). With `--exit-nonzero-if-action-needed` it exits 1 when there is something to do, which is how the Orca digest automation decides whether to run.
 
 ## Viewing the board
 ```bash
