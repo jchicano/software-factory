@@ -25,6 +25,8 @@
 | `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed |
 | `judge_check` | `factory/judge_check.py` + `factory-ci.yml` | Tests a PR touches must be able to fail, and must not be weakened |
 | `doctor` | `factory/doctor.py` | Readiness report for the panel |
+| `watcher.py` | Watches `kanvas.json` and starts the execution automation when the human approves, comments, or sends a task back |
+| `feedback.py` | Tasks ready to start or resume after human feedback, with the unread human notes (`kanvas_sync actionable`) |
 
 ## Why the engine is vendored
 `bootstrap` copies `factory/` into each project's `.factory/factory/` and adds the `.factory/run` launcher. Workflows and agents then need nothing installed and no access to this repo (which is private), and each project's history records the engine version it uses. `bootstrap --check` detects outdated copies.

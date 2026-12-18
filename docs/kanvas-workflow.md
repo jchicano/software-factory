@@ -43,3 +43,7 @@ The merge is the decision: for tier-1 and tier-2 the gate made it under your pol
 python3 .agents/skills/kanvas/kanvas.py serve     # or: kanvas serve, after uv tool install kanvas-board
 ```
 To view it from your phone, the Kanvas guide explains how to open it over Tailscale.
+
+## Reacting to your actions
+
+The watcher (`docs/loop.md`, `templates/orca/README.md`) starts the execution automation when you approve, comment, or send back a task. A comment on a stopped task unblocks it, and the needs-you digest then shows it as answered by you and waiting for the agent to resume, not as waiting for you.

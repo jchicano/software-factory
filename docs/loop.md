@@ -110,3 +110,17 @@ whether it is up to date, the board, the lessons file, the workflows, and the ta
 stopped. Markdown by default, JSON with `--format json`; exit 1 when something is broken.
 When the engine, the board, or the lessons file is broken, `needs_you` adds a `Doctor:` note
 to the digest.
+
+## Reacting to the board
+`watcher` watches `kanvas.json` and starts the execution automation when you approve a task,
+turn YOLO on, send a task back, or leave a note, instead of waiting for the hourly run. See
+`templates/orca/README.md` for setup.
+
+`kanvas_sync actionable` tells the agent what to do next: tasks ready to start, and tasks ready
+to resume because you replied, with your unread notes. A reply on a stopped task (STALL, BUDGET,
+BLOCKED) unblocks it: the stop is cleared, the budget and attempt window start again, and the
+next failure is not compared with the one before your reply. Every earlier attempt stays in
+`.factory/runs/`, and the unblock is recorded in the attempt state. The same reply turns the
+digest entry from "waiting for your answer" into "Answered by you, waiting for the agent to
+resume". Once the agent acknowledges the notes (`kanvas_sync ack <ID>`) or writes a note of its
+own, the task leaves that list.
