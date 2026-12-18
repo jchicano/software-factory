@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -313,3 +314,26 @@ def test_needs_you_shows_doctor_problems(project: Path, capsys: pytest.CaptureFi
     (project / "kanvas.json").write_text('{"kanvas": 1, "tasks": "bad"}', encoding="utf-8")
     capsys.readouterr()
     needs_you_cli(project, "--no-github")
+
+
+def test_vendored_doctor_and_needs_you_run_without_bootstrap(tmp_path: Path) -> None:
+    """Inside a target project, .factory/run must work without factory.bootstrap on PYTHONPATH."""
+    from factory import bootstrap
+
+    target = tmp_path / "target"
+    target.mkdir()
+    git(target, "init", "-q", "-b", "master")
+    git(target, "config", "user.email", "t@example.com")
+    git(target, "config", "user.name", "t")
+    bootstrap.main([str(target)])
+    env = {"PATH": os.environ["PATH"]}
+    run = target / ".factory" / "run"
+    res = subprocess.run([str(run), "doctor", "--format", "json"], cwd=target, env=env, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    data = json.loads(res.stdout)
+    assert data["ok"] is True
+    ny_res = subprocess.run(
+        [str(run), "needs_you", "--no-github", "--format", "json"], cwd=target, env=env, capture_output=True, text=True
+    )
+    assert ny_res.returncode == 0, ny_res.stderr
+    assert not any("Doctor:" in n for n in json.loads(ny_res.stdout)["notes"])

@@ -19,7 +19,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from factory.attempts import all_records
-from factory.bootstrap import ENGINE_MODULES, plan_files
 from factory.kanvas_sync import load_board, validate_board
 from factory.lessons import LESSONS_FILE, lessons_path
 from factory.lessons import load as load_lessons
@@ -44,7 +43,7 @@ def run_checks(root: Path, board: Path | None) -> list[Check]:
         branch = git(root, "rev-parse", "--abbrev-ref", "HEAD") or "?"
         checks.append(Check("repository", "ok", f"on {branch}"))
 
-    missing = [m for m in ENGINE_MODULES if not (root / ".factory" / "factory" / m).is_file()]
+    missing = [m for m in expected_modules() if not (root / ".factory" / "factory" / m).is_file()]
     if not (root / ".factory" / "factory").is_dir():
         checks.append(Check("engine", "warn", "no .factory/factory here (this is the factory repo itself?)"))
     elif missing:
@@ -117,9 +116,43 @@ def run_checks(root: Path, board: Path | None) -> list[Check]:
     return checks
 
 
-def drift_safe(root: Path) -> list[str]:
-    from factory.bootstrap import drift
+VENDORED_MODULES = (
+    "__init__.py",
+    "py.typed",
+    "contract.py",
+    "risk_gate.py",
+    "kanvas_sync.py",
+    "architecture.py",
+    "ocr_gate.py",
+    "needs_you.py",
+    "loop_common.py",
+    "attempts.py",
+    "lessons.py",
+    "recover.py",
+    "review_check.py",
+    "judge_check.py",
+    "doctor.py",
+    "feedback.py",
+    "watcher.py",
+    "model_routing.py",
+)
 
+
+def expected_modules() -> tuple[str, ...]:
+    """Use bootstrap's list when running from the factory repo; fall back when vendored."""
+    try:
+        from factory.bootstrap import ENGINE_MODULES
+
+        return ENGINE_MODULES
+    except ModuleNotFoundError:
+        return VENDORED_MODULES
+
+
+def drift_safe(root: Path) -> list[str]:
+    try:
+        from factory.bootstrap import drift, plan_files
+    except ModuleNotFoundError:
+        return []
     return drift(root, plan_files(root.name))
 
 
