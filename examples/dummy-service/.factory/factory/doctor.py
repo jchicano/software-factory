@@ -96,6 +96,22 @@ def run_checks(root: Path, board: Path | None) -> list[Check]:
     else:
         checks.append(Check("stopped tasks", "ok", "none"))
 
+    try:
+        from factory.model_routing import MODEL_KEYS, load_config, sync_opencode
+
+        config = load_config(root)
+        shown = ", ".join(f"{k}={getattr(config, k) or 'default'}" for k in MODEL_KEYS)
+        opencode = root / "opencode.json"
+        stale = sync_opencode(root, opencode, None, check=True)[1] if opencode.is_file() else []
+        if stale:
+            checks.append(
+                Check("models", "warn", f"{shown}; opencode.json out of sync: run model_routing sync-opencode")
+            )
+        else:
+            checks.append(Check("models", "ok", shown))
+    except Exception as e:
+        checks.append(Check("models", "fail", f"invalid models configuration: {e}"))
+
     gh = shutil.which("gh")
     checks.append(Check("gh", "ok" if gh else "warn", gh or "not installed: PR lookups use the GitHub API token"))
     return checks

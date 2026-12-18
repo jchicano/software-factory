@@ -7,6 +7,13 @@ description: Scan the repository and propose small tasks on the Kanvas board, ea
 
 Your output is **proposals** on the Kanvas board, never code. The human approves them on the board; you do not carry out anything you propose in this session.
 
+## 0. Model for planning
+Planning uses the planner model configured in `factory.policy.json` (`models.planner`):
+```bash
+.factory/run model_routing select --role planner
+```
+When the session runs through OpenCode, it should use the `factory-planner` agent profile, which carries that model. If no planner model is configured, the OpenCode default model is used.
+
 ## 1. Read the current state before proposing
 ```bash
 .factory/run kanvas_sync validate

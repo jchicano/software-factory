@@ -39,9 +39,15 @@ fi
 ```
 If `recover` reports `wait-for-gate`, `finish-task`, `sync-board`, or `done`, follow that step instead of redoing the work; `recover <ID> --apply` performs the safe ones.
 
+Choose the coding model for this attempt before starting it. The first attempt of a tier-1 task uses `models.coder`; a tier-2 or tier-3 task, or an attempt after a failed one, uses `models.coder_escalated` when it is configured:
+```bash
+.factory/run model_routing select --role coder --task <ID>
+```
+The output names the model and the OpenCode agent profile (`factory-coder` or `factory-coder-escalated`) and gives the reason. Record the model with the attempt so the evidence shows which model did the work.
+
 At the start of every attempt, and again before each full `make check`:
 ```bash
-.factory/run attempts start <ID>   # exit 3: the task is stopped (stalled or out of budget); stop
+.factory/run attempts start <ID> --model "<model from model_routing, or omit for the OpenCode default>"   # exit 3: the task is stopped (stalled or out of budget); stop
 .factory/run attempts check <ID>   # exit 3: the time budget is spent; stop
 ```
 If the task has no contract or is ambiguous, do not guess: run `.factory/run kanvas_sync note <ID> "Question: ..."` and stop.
