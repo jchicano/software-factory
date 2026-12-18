@@ -1,0 +1,17 @@
+# systemd user service: keeps the Kanvas watcher running.
+# Replace PROJECT, AUTOMATION_ID, and ORCA_BIN, then:
+#   mkdir -p ~/.config/systemd/user
+#   cp templates/orca/factory-watcher.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now factory-watcher
+[Unit]
+Description=Factory Kanvas board watcher
+
+[Service]
+WorkingDirectory=PROJECT
+ExecStart=PROJECT/factory-watcher.sh PROJECT AUTOMATION_ID 5
+Environment=ORCA=ORCA_BIN
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

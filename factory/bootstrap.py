@@ -47,6 +47,8 @@ ENGINE_MODULES = (
     "review_check.py",
     "judge_check.py",
     "doctor.py",
+    "feedback.py",
+    "watcher.py",
 )
 SKILLS = ("discover-opportunities", "execute-contract", "verify-and-pr")
 WORKFLOWS = ("factory-ci.yml", "factory-gate.yml")

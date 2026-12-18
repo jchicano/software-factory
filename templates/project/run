@@ -7,7 +7,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 if [ $# -lt 1 ]; then
   echo "usage: .factory/run <module> [arguments]" >&2
-  echo "modules: contract risk_gate kanvas_sync architecture ocr_gate needs_you attempts lessons recover review_check judge_check doctor" >&2
+  echo "modules: contract risk_gate kanvas_sync architecture ocr_gate needs_you attempts lessons recover review_check judge_check doctor feedback watcher" >&2
   exit 2
 fi
 module=$1

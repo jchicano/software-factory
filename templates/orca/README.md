@@ -12,6 +12,33 @@ Orca runs the factory without you opening terminals: each run of an automation w
 
 The digest is also useful by hand: `.factory/run needs_you` (Markdown), `--format json`, `--stale-days N`, or `--no-github` to skip pull requests. It reads pull requests with `gh`; if `gh` is missing or not signed in, it says so and still reports the board.
 
+## Reacting to the board without waiting for the hourly run
+
+The execution automation still runs hourly as a safety net. To react as soon as you act on the
+board, run the watcher next to the main checkout, where the live `kanvas.json` is:
+
+```bash
+orca automations list --json     # copy the id of "factory: execute contracts"
+templates/orca/factory-watcher.sh "$PWD" <execution-automation-id>        # foreground, checks every 5 s
+templates/orca/factory-watcher.sh "$PWD" <execution-automation-id> once  # one check, for cron
+DRY_RUN=1 templates/orca/factory-watcher.sh "$PWD" <execution-automation-id> once
+```
+
+The watcher starts that automation when a task becomes ready (you approved a proposal, turned
+YOLO on, a dependency finished, or you sent a task back from review) or when you add a note to a
+task in progress, in review, or stopped. Only notes with `"by": "human"` count, so notes written
+by agents never trigger a run. It waits until the board has been unchanged for 10 seconds
+(`--debounce`), leaves at least 60 seconds between two triggers (`--cooldown`), and remembers
+the last board it acted on in `.factory/state/watcher.json`, so the same change never fires
+twice and a restart does not replay old changes. The first run only records the board.
+
+To keep it running, use `templates/orca/com.factory.watcher.plist` (macOS launchd, one check
+every 10 seconds) or `templates/orca/factory-watcher.service` (systemd user service). Replace
+the placeholders in those files first. On Linux the Orca CLI is `orca-ide`.
+
+The automation's precheck and prompt use `.factory/run kanvas_sync actionable`, which lists
+tasks ready to start and tasks ready to resume because you replied, with your unread notes.
+
 ## Why `KANVAS_BOARD`
 Each worktree has its own copy of `kanvas.json`. If each agent wrote to its own copy, the board you see in the browser would not know about it. With `KANVAS_BOARD` pointing at the `kanvas.json` in the main checkout, every agent writes to the same live board (the Kanvas CLI uses a lock and atomic writes, so this is safe in parallel).
 

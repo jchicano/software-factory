@@ -29,13 +29,14 @@ esac
   --provider opencode --repo "$REPO" --disabled --json \
   --prompt "export KANVAS_BOARD=$BOARD. Follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code."
 
-# Execution: hourly, only if there are unblocked tasks; each run opens its own isolated worktree.
+# Execution: hourly as a safety net, and immediately when the watcher sees the human act on the
+# board (see factory-watcher.sh). Runs only if a task is ready to start or to resume.
 "$ORCA" automations create \
   --name "factory: execute contracts" \
   --trigger hourly --timezone "$TZ_NAME" \
   --provider opencode --repo "$REPO" --disabled --json \
-  --precheck "KANVAS_BOARD=$BOARD .factory/run kanvas_sync ready --json | grep -q '\"id\"'" \
-  --prompt "export KANVAS_BOARD=$BOARD. Follow the execute-contract skill for the first task from .factory/run kanvas_sync ready, then the verify-and-pr skill. One task per run."
+  --precheck "KANVAS_BOARD=$BOARD .factory/run kanvas_sync actionable --json | grep -q '\"id\"'" \
+  --prompt "export KANVAS_BOARD=$BOARD. Run .factory/run kanvas_sync actionable. If a task is ready to resume, take the first one, read its human notes, and continue it on its existing factory/<ID> branch; otherwise take the first task ready to start. Follow the execute-contract skill, then the verify-and-pr skill. Acknowledge the human notes you handled with .factory/run kanvas_sync ack <ID>. One task per run."
 
 # Digest: once per weekday, only if something waits on you (needs_you exits 1 when it does).
 "$ORCA" automations create \
