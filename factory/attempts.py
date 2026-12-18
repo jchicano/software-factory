@@ -137,6 +137,7 @@ def write_summary(folder: Path, run: dict[str, Any]) -> None:
         f"- Branch: {run.get('branch') or 'unknown'} @ {run.get('head') or 'unknown'}",
         f"- Kind: {run.get('kind') or '-'}",
         f"- Decision: {run.get('decision') or '-'}",
+        f"- Model: {run.get('model') or 'OpenCode default'}",
         "",
         "## Message",
         "",
@@ -169,7 +170,13 @@ def stop(
 
 
 def start(
-    root: Path, board: Path | None, task: str, budget_minutes: int, max_attempts: int, now: datetime
+    root: Path,
+    board: Path | None,
+    task: str,
+    budget_minutes: int,
+    max_attempts: int,
+    now: datetime,
+    model: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     record = load_record(root, task) or new_record(task, budget_minutes, max_attempts)
     if record.get("stopped"):
@@ -178,8 +185,15 @@ def start(
     if current is not None:
         # A previous session started this attempt and never recorded its end: it crashed.
         current["resumed"] = int(current.get("resumed", 0)) + 1
+        if model:
+            current["model"] = model
         save_record(root, task, record)
-        return 0, {"decision": "resume", "attempt": current["number"], "evidence": current["evidence"]}
+        return 0, {
+            "decision": "resume",
+            "attempt": current["number"],
+            "evidence": current["evidence"],
+            "model": current.get("model"),
+        }
     spent, detail = budget_state(record, now)
     if spent:
         return stop(root, board, task, record, "budget", f"BUDGET: {detail}", now)
@@ -200,6 +214,8 @@ def start(
         "head": git(root, "rev-parse", "--short", "HEAD"),
         "previous_failure": previous.get("message") if previous else None,
     }
+    if model:
+        attempt["model"] = model
     record["attempts"].append(attempt)
     record["first_started_at"] = record.get("first_started_at") or iso(now)
     save_record(root, task, record)
@@ -212,6 +228,7 @@ def start(
         "evidence": attempt["evidence"],
         "previous_failure": attempt["previous_failure"],
         "budget": detail,
+        "model": attempt.get("model"),
     }
 
 
@@ -224,6 +241,7 @@ def record_result(
     message: str,
     log: Path | None,
     now: datetime,
+    model: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     record = load_record(root, task)
     if record is None:
@@ -240,6 +258,8 @@ def record_result(
         duration_seconds=round(max(0.0, (now - started).total_seconds())),
         head=git(root, "rev-parse", "--short", "HEAD") or current.get("head"),
     )
+    if model:
+        current["model"] = model
     folder = root / current["evidence"]
     folder.mkdir(parents=True, exist_ok=True)
     if log is not None:
@@ -326,7 +346,7 @@ def status(root: Path, task: str, now: datetime) -> dict[str, Any]:
         "budget": detail,
         "evidence": last.get("evidence"),
         "history": [
-            {k: a.get(k) for k in ("number", "status", "kind", "decision", "message", "evidence")}
+            {k: a.get(k) for k in ("number", "status", "kind", "decision", "message", "evidence", "model")}
             for a in record["attempts"]
         ],
     }
@@ -435,12 +455,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_start.add_argument("task")
     p_start.add_argument("--budget-minutes", type=int, default=DEFAULT_BUDGET_MINUTES)
     p_start.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
+    p_start.add_argument("--model", help="model used for this attempt (from model_routing select)")
     p_record = sub.add_parser("record", parents=[common], help="record how the open attempt ended")
     p_record.add_argument("task")
     p_record.add_argument("--status", choices=STATUSES, required=True)
     p_record.add_argument("--kind", choices=KINDS, default="other")
     p_record.add_argument("--message", default="", help="the failure, in one line if possible")
     p_record.add_argument("--log", type=Path, help="command output to keep as evidence")
+    p_record.add_argument("--model", help="model used for this attempt, if it changed or was not given at start")
     for name in ("check", "status", "reset"):
         sub.add_parser(name, parents=[common]).add_argument("task")
     args = parser.parse_args(argv)
@@ -457,11 +479,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             human_unblock(root, board, task, now)
             if args.budget_minutes < 0 or args.max_attempts < 1:
                 raise LoopError("--budget-minutes must be >= 0 and --max-attempts >= 1")
-            code, result = start(root, board, task, args.budget_minutes, args.max_attempts, now)
+            code, result = start(root, board, task, args.budget_minutes, args.max_attempts, now, args.model)
         elif args.cmd == "record":
             if args.log is not None and not args.log.is_file():
                 raise LoopError(f"log file not found: {args.log}")
-            code, result = record_result(root, board, task, args.status, args.kind, args.message, args.log, now)
+            code, result = record_result(
+                root, board, task, args.status, args.kind, args.message, args.log, now, args.model
+            )
         elif args.cmd == "check":
             code, result = check(root, board, task, now)
         elif args.cmd == "status":

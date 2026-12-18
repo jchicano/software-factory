@@ -49,6 +49,7 @@ ENGINE_MODULES = (
     "doctor.py",
     "feedback.py",
     "watcher.py",
+    "model_routing.py",
 )
 SKILLS = ("discover-opportunities", "execute-contract", "verify-and-pr")
 WORKFLOWS = ("factory-ci.yml", "factory-gate.yml")
@@ -179,6 +180,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     had_agents = (project / "AGENTS.md").is_file()
     for line in apply(project, files, force=args.force, update=args.update, dry_run=args.dry_run):
         print(line)
+    opencode = project / "opencode.json"
+    if opencode.is_file() and not args.dry_run:
+        # opencode.json is the project's own file: only the factory agent profiles' models are synced.
+        try:
+            from factory.model_routing import sync_opencode
+
+            _, changes = sync_opencode(project, opencode, None, check=False)
+            for change in changes:
+                print(f"opencode  {change}")
+        except Exception as e:  # a broken config must not break the bootstrap
+            print(f"opencode  not synced: {e}")
     hint = agents_md_hint(project) if had_agents and not args.force else None
     if hint:
         print("\nYour AGENTS.md already existed; add these lines:\n" + hint)
