@@ -143,7 +143,7 @@ STOPPED_LABELS = {
 }
 
 
-def stopped_items(root: Path, board: dict[str, Any] | None) -> list[Item]:
+def stopped_items(root: Path, board: dict[str, Any] | None, answered: set[str] | None = None) -> list[Item]:
     """Tasks the loop stopped, from the persisted attempt state."""
     from factory.attempts import all_records
 
@@ -155,6 +155,8 @@ def stopped_items(root: Path, board: dict[str, Any] | None) -> list[Item]:
         stopped = record.get("stopped")
         task = str(record.get("task", "")).upper()
         if not isinstance(stopped, dict) or states.get(task) in ("done", "review"):
+            continue
+        if answered and task in answered:
             continue
         decision = str(stopped.get("decision", ""))
         why = str(stopped.get("reason", "")) or STOPPED_LABELS.get(decision, decision)
@@ -257,6 +259,7 @@ SECTIONS = (
     ("review", "Finished work to review"),
     ("question", "Questions waiting for your answer"),
     ("recovery", "Deliveries interrupted by a crash"),
+    ("resume", "Answered by you, waiting for the agent to resume"),
     ("stopped", "Tasks the loop stopped (stalled, out of budget, blocked)"),
     ("stalled", "Stalled in progress"),
     ("integrity", "Pull requests rejected by test integrity"),
@@ -329,6 +332,31 @@ def recovery_items(board: dict[str, Any], prs: list[dict[str, Any]]) -> list[Ite
     return items
 
 
+def resume_items(root: Path, board_path: Path, board: dict[str, Any]) -> list[Item]:
+    """Tasks the human answered or sent back, waiting for the agent to pick them up again."""
+    from factory.feedback import actionable
+
+    try:
+        resume = actionable(root, board_path)["resume"]
+    except Exception:
+        return []
+    titles = {str(t.get("id", "")).upper(): str(t.get("title", "")) for t in board.get("tasks", [])}
+    items = []
+    for item in resume:
+        task_id = str(item["id"]).upper()
+        notes = item.get("notes") or []
+        quote = f': "{str(notes[-1]["text"]).strip()[:160]}"' if notes else ""
+        items.append(
+            Item(
+                "resume",
+                task_id,
+                titles.get(task_id, str(item.get("title", ""))),
+                f"you replied; waiting for the agent to resume on {item['branch']} ({item['reason']}){quote}",
+            )
+        )
+    return items
+
+
 def build(board_path: Path | None, prs: list[dict[str, Any]] | None, now: datetime, stale_days: int) -> Digest:
     digest = Digest()
     if board_path is None:
@@ -336,8 +364,11 @@ def build(board_path: Path | None, prs: list[dict[str, Any]] | None, now: dateti
     else:
         board = load_board(board_path)
         digest.items += board_items(board, now, stale_days)
+        root = board_path.parent
+        digest.items += resume_items(root, board_path, board)
+        answered = {i.ref for i in digest.items if i.kind == "resume"}
         asked = {i.ref for i in digest.items if i.kind == "question"}
-        digest.items += [i for i in stopped_items(board_path.parent, board) if i.ref not in asked]
+        digest.items += [i for i in stopped_items(root, board, answered) if i.ref not in asked]
         if prs is not None:
             recovered = recovery_items(board, prs)
             ids = {i.ref for i in recovered}
