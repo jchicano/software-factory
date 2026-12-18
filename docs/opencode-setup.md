@@ -29,3 +29,39 @@ RTK summarizes long output to save context. For the final verdict (`verify-and-p
 
 ## Skills
 OpenCode loads skills from the project's `.agents/skills/<name>/SKILL.md`, where `bootstrap` puts `discover-opportunities`, `execute-contract`, and `verify-and-pr`, and `kanvas init` puts the Kanvas skill.
+
+
+## Models by role
+
+Choose which model plans, codes, and reviews in the optional `models` section of `factory.policy.json`. Replace the example ids with model ids available in your OpenCode installation (`opencode models` lists them):
+
+```json
+"models": {
+  "planner": "zai/glm-4.6",
+  "coder": "opencode/<free-coding-model>",
+  "coder_escalated": "deepseek/deepseek-chat",
+  "reviewer": "deepseek/deepseek-chat",
+  "escalate_on_tiers": ["tier-2-review", "tier-3-human"],
+  "escalate_after_failures": 1
+}
+```
+
+- `planner`: discovery and contract planning.
+- `coder`: the first attempt of a tier-1 task.
+- `coder_escalated`: tier-2 and tier-3 tasks, and any attempt after a failed one.
+- `reviewer`: the independent second opinion. Use a model different from `coder`.
+- `escalate_on_tiers` defaults to `["tier-2-review", "tier-3-human"]`; `escalate_after_failures` defaults to `1`.
+
+If the section is missing, or a model is an empty string, that role uses the OpenCode default model, so existing projects keep working. A `models` object in `opencode.json` overrides the policy for that project.
+
+Then copy the models into the OpenCode agent profiles, which keeps permissions and the rest of `opencode.json` as they are:
+
+```bash
+.factory/run model_routing validate        # schema, and a warning if reviewer equals coder
+.factory/run model_routing sync-opencode   # writes model on factory-planner, factory-coder, factory-coder-escalated, factory-reviewer
+.factory/run model_routing sync-opencode --check
+```
+
+`bootstrap --update` runs the same sync. The profiles are `factory-planner`, `factory-coder`, and `factory-coder-escalated` (primary agents) and `factory-reviewer` (subagent, which cannot edit). They keep the global permissions, including `"*": "ask"` for bash.
+
+`.factory/run model_routing select --role coder --task QA-02` prints the model, the profile, and the reason, for example `role=coder tier=tier-1-auto attempt=2 -> escalated: 1 prior failed attempt`. Add `--format json` for scripts. The agent records the model with `attempts start <ID> --model <model>`, and `run.json` and `SUMMARY.md` of the attempt show it. `doctor` lists the configured models and warns when `opencode.json` is out of sync.

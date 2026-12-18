@@ -26,6 +26,7 @@
 | `judge_check` | `factory/judge_check.py` + `factory-ci.yml` | Tests a PR touches must be able to fail, and must not be weakened |
 | `doctor` | `factory/doctor.py` | Readiness report for the panel |
 | `watcher.py` | Watches `kanvas.json` and starts the execution automation when the human approves, comments, or sends a task back |
+| `model_routing.py` | Chooses the model and OpenCode profile for planning, coding, and review, escalating the coder on tier or after failures |
 | `feedback.py` | Tasks ready to start or resume after human feedback, with the unread human notes (`kanvas_sync actionable`) |
 
 ## Why the engine is vendored

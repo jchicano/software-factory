@@ -124,3 +124,6 @@ next failure is not compared with the one before your reply. Every earlier attem
 digest entry from "waiting for your answer" into "Answered by you, waiting for the agent to
 resume". Once the agent acknowledges the notes (`kanvas_sync ack <ID>`) or writes a note of its
 own, the task leaves that list.
+
+## Models and escalation
+Each attempt can use a different coding model, chosen by `model_routing select --role coder --task <ID>` from `factory.policy.json`: the default coder on the first attempt of a tier-1 task, and the escalated coder on tier-2 or tier-3 tasks or after a failed attempt, before the loop gives up with STALL or BUDGET. Planning uses the planner model and the review uses the reviewer model. The model of each attempt is recorded in its evidence. Configuration: `docs/opencode-setup.md`.

@@ -133,3 +133,8 @@ current design; decisions 17 onward record what changed after that.
 - **harness2 (Google Research):** not adopted as the harness. Its ideas informed the loop (evidence, stall exit), but the factory keeps its own small standard-library engine.
 - **Obsidian boards:** not adopted. Kanvas stores the board in `kanvas.json` and enforces the workflow through its CLI; Kanvas can import old Obsidian `.canvas` boards.
 - **Choosing work by an LLM judge:** not adopted. Selection of ready tasks follows the board (approved tasks with finished dependencies), and merge decisions follow deterministic checks and the computed tier.
+
+## 24. Models by role, with escalation on tier and retries
+- **Status:** current (2026-12-18)
+- **Decision:** the optional `models` section of `factory.policy.json` names a model for planning, coding, escalated coding, and review. `model_routing select` picks the model deterministically: the escalated coder is used when the contract tier is in `escalate_on_tiers` (tier-2 and tier-3 by default) or after `escalate_after_failures` failed attempts (1 by default). Unset models mean the OpenCode default. `model_routing sync-opencode` and `bootstrap --update` copy the models into the `factory-planner`, `factory-coder`, `factory-coder-escalated`, and `factory-reviewer` profiles without changing permissions.
+- **Why:** Jay wants to choose models per role, for example a stronger model for planning and review and a free model for coding, and to spend a stronger coding model only when a task is riskier or an attempt failed, while still supervising only from the panel.
