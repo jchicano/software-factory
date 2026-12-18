@@ -94,9 +94,15 @@ def new_record(task: str, budget_minutes: int, max_attempts: int) -> dict[str, A
     }
 
 
+def window_attempts(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """Attempts since the last human unblock: the budget and the attempt limit count only these."""
+    start = int(record.get("window_start", 0) or 0)
+    return list(record["attempts"][start:])
+
+
 def used_seconds(record: dict[str, Any], now: datetime) -> float:
     total = 0.0
-    for attempt in record["attempts"]:
+    for attempt in window_attempts(record):
         start = parse_iso(attempt.get("started_at"))
         end = parse_iso(attempt.get("ended_at")) or now
         if start is not None:
@@ -177,8 +183,9 @@ def start(
     spent, detail = budget_state(record, now)
     if spent:
         return stop(root, board, task, record, "budget", f"BUDGET: {detail}", now)
-    if len(record["attempts"]) >= int(record.get("max_attempts", DEFAULT_MAX_ATTEMPTS)):
-        return stop(root, board, task, record, "attempts", f"BUDGET: {len(record['attempts'])} attempts used", now)
+    if len(window_attempts(record)) >= int(record.get("max_attempts", DEFAULT_MAX_ATTEMPTS)):
+        used = len(window_attempts(record))
+        return stop(root, board, task, record, "attempts", f"BUDGET: {used} attempts used", now)
     number = len(record["attempts"]) + 1
     folder = run_folder(root, task, number, now)
     folder.mkdir(parents=True, exist_ok=True)
@@ -250,14 +257,20 @@ def record_result(
         previous = record["attempts"][-2] if len(record["attempts"]) >= 2 else None
         current["signature"] = sig
         spent, detail = budget_state(record, now)
-        if previous is not None and previous.get("status") == "failed" and previous.get("signature") == sig:
+        unblocked_after_previous = int(record.get("window_start", 0) or 0) >= len(record["attempts"]) - 1
+        if (
+            previous is not None
+            and previous.get("status") == "failed"
+            and previous.get("signature") == sig
+            and not unblocked_after_previous
+        ):
             decision = "stall"
             reason = f"STALL: the same failure happened twice in a row ({kind}: {message.strip()[:200]})"
         elif spent:
             decision, reason = "budget", f"BUDGET: {detail}"
-        elif len(record["attempts"]) >= int(record.get("max_attempts", DEFAULT_MAX_ATTEMPTS)):
+        elif len(window_attempts(record)) >= int(record.get("max_attempts", DEFAULT_MAX_ATTEMPTS)):
             decision = "attempts"
-            reason = f"BUDGET: {len(record['attempts'])} attempts failed"
+            reason = f"BUDGET: {len(window_attempts(record))} attempts failed"
         else:
             reason = f"attempt {current['number']} failed; the next attempt gets this failure as feedback"
 
@@ -319,6 +332,71 @@ def status(root: Path, task: str, now: datetime) -> dict[str, Any]:
     }
 
 
+def human_unblock(root: Path, board: Path | None, task: str, now: datetime | None = None) -> dict[str, Any] | None:
+    """Let a stopped or questioned task continue after the human replied on the board.
+
+    Clears the stop, starts a fresh budget and attempt window, and resets the stall comparison,
+    while keeping every attempt and its evidence. Idempotent: the same human notes unblock once.
+    Returns the unblock event, or None when there was nothing new from the human.
+    """
+    from factory.feedback import load_acked, note_key, returned_from_review, unread_human_notes
+    from factory.kanvas_sync import load_board, task_map
+
+    record = load_record(root, task)
+    board_task = None
+    if board is not None and board.is_file():
+        board_task = task_map(load_board(board)).get(task.upper())
+    notes = unread_human_notes(board_task) if board_task else []
+    keys = [note_key(n) for n in notes]
+    if record is None:
+        return None
+    task_id = task.upper()
+    # Notes the agent already acknowledged, and returns from review it already acted on, are not new.
+    acked = set(load_acked(root).get(task_id, []))
+    seen = set(record.get("unblock_notes", [])) | acked
+    fresh = [k for k in keys if k not in seen]
+    stopped = record.get("stopped")
+    returned = board_task is not None and returned_from_review(root, board_task) and not record.get("return_handled")
+    if not fresh and not (stopped and returned):
+        return None
+    moment = now or utc_now()
+    event = {
+        "at": iso(moment),
+        "was_stopped": stopped.get("decision") if isinstance(stopped, dict) else None,
+        "notes": [str(n.get("text", "")) for n in notes],
+    }
+    record.setdefault("unblocks", []).append(event)
+    record["unblock_notes"] = sorted(seen | set(keys))
+    record["window_start"] = len(record["attempts"])
+    record["stopped"] = None
+    if returned:
+        record["return_handled"] = True
+        event["returned"] = True
+    save_record(root, task, record)
+    return event
+
+
+def apply_human_feedback(root: Path, board: Path | None) -> list[str]:
+    """Unblock every task the human answered or sent back. Returns the task ids unblocked."""
+    from factory.kanvas_sync import load_board
+
+    if board is None or not board.is_file():
+        return []
+    out = []
+    for task in load_board(board)["tasks"]:
+        task_id = str(task["id"]).upper()
+        if task.get("state") == "done":
+            continue
+        if task.get("state") != "todo":
+            record = load_record(root, task_id)
+            if record is not None and record.get("return_handled"):
+                record["return_handled"] = False
+                save_record(root, task_id, record)
+        if human_unblock(root, board, task_id) is not None:
+            out.append(task_id)
+    return out
+
+
 def all_records(root: Path) -> list[dict[str, Any]]:
     folder = state_dir(root) / "attempts"
     if not folder.is_dir():
@@ -375,6 +453,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         task = check_task_id(args.task)
         if args.cmd == "start":
+            # A human reply on the board unblocks a stopped task before the loop looks at it.
+            human_unblock(root, board, task, now)
             if args.budget_minutes < 0 or args.max_attempts < 1:
                 raise LoopError("--budget-minutes must be >= 0 and --max-attempts >= 1")
             code, result = start(root, board, task, args.budget_minutes, args.max_attempts, now)
