@@ -30,7 +30,7 @@ When a task stops, the loop posts the reason on the task. If the task is in prog
 Kanvas `ask` command, so the board shows the task as "waiting for the human" with the reason and
 the evidence path, for example: `STALL: the same failure happened twice in a row (tests: ...).
 Evidence: .factory/runs/QA-02/a2-...`. `needs_you` lists open questions and stopped tasks.
-After you answer on the board, `.factory/run attempts reset QA-02` lets the task start again.
+Your reply on the board unblocks the task by itself: the next `kanvas_sync actionable` clears the stop and starts a fresh budget and attempt window. `.factory/run attempts reset QA-02` does the same by hand when you want to clear a stop without leaving a note.
 
 Exit codes: 0 continue, 3 stopped, 2 usage or state error.
 

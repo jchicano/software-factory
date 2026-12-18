@@ -7,10 +7,10 @@ Orca runs the factory without you opening terminals: each run of an automation w
 | Automation | Trigger | What it does |
 |---|---|---|
 | `factory: discover opportunities` | weekdays 08:00 | Analyzes the repo and proposes up to 5 tasks with contracts in Kanvas. Does not touch code. |
-| `factory: execute contracts` | hourly, with a precheck | If `kanvas_sync ready` returns any task, runs one with `execute-contract` and opens a PR with `verify-and-pr`. |
+| `factory: execute contracts` | hourly, with a precheck | If `kanvas_sync actionable` returns a task ready to start or to resume, runs one with `execute-contract` and opens a PR with `verify-and-pr`. Before each attempt it chooses the coding model with `model_routing select`. |
 | `factory: needs you digest` | weekdays 18:00, with a precheck | If `needs_you` finds anything waiting on you, posts the digest: proposals to approve, work to review, stalled tasks, tier-3 PRs, and stuck or stale factory PRs. Read-only. |
 
-The digest is also useful by hand: `.factory/run needs_you` (Markdown), `--format json`, `--stale-days N`, or `--no-github` to skip pull requests. It reads pull requests with `gh`; if `gh` is missing or not signed in, it says so and still reports the board.
+The digest is also useful by hand: `.factory/run needs_you` (Markdown), `--format json`, `--stale-days N`, or `--no-github` to skip pull requests. Besides proposals, reviews, and stuck pull requests, it lists open questions, tasks the loop stopped, interrupted deliveries, and pull requests rejected by test integrity. It reads pull requests with `gh` when it is installed and signed in, otherwise from the GitHub API with `GITHUB_TOKEN` or `GH_TOKEN`.
 
 ## Reacting to the board without waiting for the hourly run
 

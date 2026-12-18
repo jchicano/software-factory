@@ -1,6 +1,6 @@
 # software-factory
 
-A personal, autonomous software factory: it understands one or more projects, proposes changes, and carries them out. You steer at a high level (approve, review, sign off on irreversible work) and stop prompting agents or chasing after them.
+A personal, autonomous software factory: it understands one or more projects, proposes changes, and carries them out. You do not write prompts. You supervise from a panel: the Kanvas board, the needs-you digest, and Orca. A reactive watcher starts the work as soon as you act on the board.
 
 ## The two parts
 
@@ -35,6 +35,7 @@ flowchart LR
 4. **Verify**: unfiltered `make check` (`rtk bypass`), `risk_gate`, a second opinion from `ocr`, and a PR with evidence.
 5. **Merge**: `factory-gate` labels the PR and enables auto-merge for tier-1 and tier-2 (if OCR finds nothing serious). Tier-3 waits for your sign-off.
 6. **Close the loop**: when a `factory/<TASK-ID>` PR is merged, the gate marks the task done in `kanvas.json` with a `[skip ci]` commit, so the board always matches what shipped. `.factory/run needs_you` tells you, in one digest, everything that is waiting on you.
+7. **Stops come back to the panel**: a stall, an exhausted budget, a blocked task, a failed criterion review, a crash that left a delivery half done, or a test-integrity rejection is posted on the task as a Kanvas question, with a short reason and the evidence path. The digest lists it. Your reply on the board unblocks the task, and the watcher starts the execution automation. Details are in `docs/loop.md`.
 
 Every correction you give an agent should end up as a deterministic check (a test, a `factory.policy.json` rule, or an architecture rule), not as another line of prose.
 
@@ -49,6 +50,14 @@ Kanvas is where you steer the factory. Agents post proposals, pick up ready task
 ![Kanvas board view for the dummy-service pilot, with columns for Proposed, Blocked, To do, Doing, Review, and Done](docs/assets/kanvas-board.png)
 
 *Board view of the same tasks, grouped by state. **Proposed** holds the tasks waiting for your approval, with an **Approve all** shortcut. **Review** is where finished work that needs your decision ends up: the YOLO milestone task and anything you should check before accepting it.*
+
+![Kanvas board view of the pilot after the loop stopped QA-02: the Doing column shows QA-02 with a Waiting for you badge and the stall reason](docs/assets/kanvas-waiting.png)
+
+*The same pilot, captured from a copy of its board after the loop stopped QA-02. The agent asked a question on the task, so the board marks it **Waiting for you** and shows the start of the short reason (here, a stall). Opening the task shows the full reason and the evidence path. The bell in the header counts the agents waiting for your reply. Your answer on the board unblocks the task; you do not need to prompt anyone.*
+
+![Kanvas dependency graph of the same waiting state: QA-02 in progress with the Waiting for you badge](docs/assets/kanvas-waiting-graph.png)
+
+*Dependency graph of that waiting state. Proposals, the YOLO chain, and the stopped task are visible together, which is the view you use to decide what needs you.*
 
 You step in only when it matters:
 
@@ -75,6 +84,35 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 | `python -m factory.bootstrap ../my-project --name "My project" --kanvas` | Installs the factory (engine, skills, templates, board) into a project |
 | `make check` | Runs the full deterministic gate: lint, format, strict mypy, architecture rules, tests with coverage, and smoke |
 | `python3 .agents/skills/kanvas/kanvas.py serve` | Opens the Kanvas board of a project in the browser (run it inside the project) |
+| `.factory/run needs_you` | Prints the digest of everything that waits on you |
+| `.factory/run doctor` | Prints a short readiness report for the panel |
+
+## Quickstart
+
+1. **Install.** `python -m factory.bootstrap ../my-project --name "My project" --kanvas`. The project gets the engine under `.factory/`, the skills, `factory.policy.json`, the Kanvas board, and the `factory-*` workflows.
+2. **Choose models.** Optionally add a `models` section to `factory.policy.json` (planner, coder, escalated coder, reviewer), then run `.factory/run model_routing validate` and `.factory/run model_routing sync-opencode`. `bootstrap --update` runs the same sync on an existing `opencode.json`. See [docs/opencode-setup.md](docs/opencode-setup.md).
+3. **Automate.** Create the Orca automations with `templates/orca/factory-automations.sh`, then run the reactive watcher from `templates/orca/factory-watcher.sh` so an approval, a comment, or a task sent back starts the execution automation without waiting for the hourly run. See [templates/orca/README.md](templates/orca/README.md).
+4. **Check readiness.** `.factory/run doctor` reports the engine, the board, the lessons file, the workflows, and the tasks the loop stopped. `needs_you` adds a `Doctor:` note when the engine, the board, or the lessons file is broken.
+
+## Continuous integration
+
+This repository's `ci` workflow runs `factory` (Python 3.10 and 3.13, `make check`), `test-integrity` on pull requests, and `standalone pilot`.
+
+A target project gets two workflows:
+
+- `factory-ci.yml`: the `check` job and the `test-integrity` job. Test integrity is its own check, so a rejection is visible by name and `needs_you` can list it.
+- `factory-gate.yml`: classification by tier, the second opinion, auto-merge or the direct-merge fallback, `human-signature` for tier-3, and `sync-kanvas`, which marks the task done after a merge.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Working with Kanvas](docs/kanvas-workflow.md)
+- [The task loop](docs/loop.md)
+- [Merge policy](docs/merge-policy.md)
+- [OpenCode, RTK, and Open Code Review](docs/opencode-setup.md)
+- [Task contract](docs/task-contract.md)
+- [Decisions](docs/DECISIONS.md)
+- [Orca automations and the watcher](templates/orca/README.md)
 
 ## Layout
 
@@ -82,14 +120,18 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 factory/                 engine (Python 3.10+, standard library only)
   contract.py            validates task contracts and generates PROGRESS.md
   risk_gate.py           classifies a diff as tier-1/2/3 with explicit reasons
-  kanvas_sync.py         reads/validates kanvas.json, writes through the official Kanvas CLI, marks merged tasks done
-  needs_you.py           digest of what waits on you: proposals, reviews, stalled tasks, stuck or stale factory PRs
+  kanvas_sync.py         reads/validates kanvas.json, writes through the official Kanvas CLI, marks merged tasks done, lists actionable work
+  needs_you.py           digest of what waits on you: proposals, reviews, questions, stopped tasks, stuck or stale factory PRs
+  loop_common.py         shared helpers for the task loop
   attempts.py            attempts, stall detection, time budget, and per-run evidence
   lessons.py             curated lessons captured from repeated failures
   recover.py             crash recovery and idempotent delivery through pull requests
   review_check.py        criterion-by-criterion review verdict, fail-closed
   judge_check.py         tests a PR touches must be able to fail, and must not be weakened
   doctor.py              readiness report for the panel
+  feedback.py            tasks ready to start or resume after your reply, with your unread notes
+  watcher.py             starts the execution automation when you act on the board
+  model_routing.py       chooses the model and OpenCode profile for each role, and escalates the coder
   architecture.py        layers and forbidden imports as a CI check
   ocr_gate.py            Open Code Review verdict (SARIF) for tier-2
   bootstrap.py           installs the factory into a project
@@ -97,10 +139,10 @@ skills/                  discover-opportunities, execute-contract, verify-and-pr
 templates/
   project/               AGENTS.md, factory.policy.json, .factory/run launcher, .factory/sync-kanvas
   opencode/              opencode.json (strict permissions + reviewer subagent) and setup.sh (RTK + OCR)
-  orca/                  scheduled automations
+  orca/                  scheduled automations and the reactive watcher
   github-workflows/      factory-ci.yml and factory-gate.yml
 examples/dummy-service/  pilot: an order service with the factory already installed
-docs/                    architecture, contract, merge policy, OpenCode, Kanvas, loop, decisions
+docs/                    architecture, contract, merge policy, OpenCode, Kanvas, loop, decisions, and screenshots
 ```
 
 The default branch of this repo is `master`. Target projects may use `master` or `main`; the OpenCode permissions deny pushes to both.
@@ -130,8 +172,10 @@ python3 .agents/skills/kanvas/kanvas.py serve      # QA-02 ready, QA-03 under YO
 sh <path-to-software-factory>/templates/opencode/setup.sh
 ocr config provider && ocr config model            # or use /ocr-delegate-review with OpenCode's model
 
-# 4. First run by hand, to see the loop
-opencode    # then ask: "Follow the execute-contract skill for the first ready task, then verify-and-pr"
+# 4. See the loop without writing a prompt
+# QA-02 is already ready. Start the execution automation from Orca.
+# To inspect what it would pick up:
+.factory/run kanvas_sync actionable
 
 # 5. Automate it with Orca (creates the automations disabled)
 sh <path-to-software-factory>/templates/orca/factory-automations.sh <repo-selector> "$PWD/kanvas.json"
@@ -145,4 +189,4 @@ What you should see: QA-02 moves to `doing` and, when finished, straight to `don
 python -m factory.bootstrap ../my-project --name "My project" --kanvas
 ```
 
-Then: define `make check` in the project (the deterministic gate), adjust `factory.policy.json` (sensitive paths and, if relevant, the `architecture` key), enable auto-merge and branch protection on GitHub, and add the OCR secrets. `--update` refreshes the engine, skills, and `factory-*` workflows without touching anything you customized (`AGENTS.md`, `factory.policy.json`, `kanvas.json`, `opencode.json`); `--check` lets CI detect an outdated copy. Customize behavior through the policy and `make check`, not by editing the `factory-*` workflows, which `--update` overwrites.
+Then: define `make check` in the project (the deterministic gate), adjust `factory.policy.json` (sensitive paths and, if relevant, the `architecture` key), enable auto-merge and branch protection on GitHub, and add the OCR secrets. `--update` refreshes the engine, skills, and `factory-*` workflows without touching anything you customized (`AGENTS.md`, `factory.policy.json`, `kanvas.json`). It leaves `opencode.json` alone except for copying the models from the policy into the factory agent profiles; `--check` lets CI detect an outdated copy. Customize behavior through the policy and `make check`, not by editing the `factory-*` workflows, which `--update` overwrites.
