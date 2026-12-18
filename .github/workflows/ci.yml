@@ -23,12 +23,36 @@ jobs:
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements-dev.txt
+      - name: Lessons file is well formed
+        run: python -m factory.lessons validate
       - name: Lint, types, architecture, tests with coverage, and smoke
         run: make check PY=python
+
+  # Its own job, so a rejection is a check named "test-integrity" that needs_you can list.
+  test-integrity:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - name: Test integrity
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: python -m factory.judge_check --base "origin/$BASE_REF" --head "$HEAD_SHA" --branch "$HEAD_BRANCH" --command "make check PY=python"
 
   dummy-service:
     name: standalone pilot
