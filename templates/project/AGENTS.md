@@ -11,7 +11,8 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 - `.agents/skills/discover-opportunities/`: how to propose new work.
 - `.agents/skills/execute-contract/`: how to carry out an approved task.
 - `.agents/skills/verify-and-pr/`: how to verify and open the PR.
-- `.factory/run <module>`: deterministic tools (`contract`, `risk_gate`, `kanvas_sync`, `architecture`, `ocr_gate`).
+- `.factory/run <module>`: deterministic tools (`contract`, `risk_gate`, `kanvas_sync`, `architecture`, `ocr_gate`, `needs_you`, `attempts`, `lessons`, `recover`, `review_check`, `judge_check`, `doctor`).
+- `.factory/lessons.md`: curated lessons with evidence; a lesson that keeps coming back should become a deterministic check.
 
 ## Non-negotiable rules
 - `make check` must be green before any PR. If it does not exist, create it before touching anything else.

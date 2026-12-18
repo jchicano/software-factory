@@ -40,6 +40,13 @@ ENGINE_MODULES = (
     "architecture.py",
     "ocr_gate.py",
     "needs_you.py",
+    "loop_common.py",
+    "attempts.py",
+    "lessons.py",
+    "recover.py",
+    "review_check.py",
+    "judge_check.py",
+    "doctor.py",
 )
 SKILLS = ("discover-opportunities", "execute-contract", "verify-and-pr")
 WORKFLOWS = ("factory-ci.yml", "factory-gate.yml")
@@ -71,7 +78,8 @@ def plan_files(project_name: str) -> list[Planned]:
         Planned("opencode.json", _read("templates/opencode/opencode.json"), managed=False),
         Planned(".factory/run", _read("templates/project/run"), managed=True, executable=True),
         Planned(".factory/sync-kanvas", _read("templates/project/sync-kanvas"), managed=True, executable=True),
-        Planned(".factory/.gitignore", b"work/\n__pycache__/\n", managed=True),
+        Planned(".factory/.gitignore", b"work/\nstate/\nruns/\n__pycache__/\n", managed=True),
+        Planned(".factory/lessons.md", _read("templates/project/lessons.md"), managed=False),
     ]
     files += [Planned(f".factory/factory/{m}", _read(f"factory/{m}"), managed=True) for m in ENGINE_MODULES]
     files += [Planned(f".agents/skills/{s}/SKILL.md", _read(f"skills/{s}/SKILL.md"), managed=True) for s in SKILLS]

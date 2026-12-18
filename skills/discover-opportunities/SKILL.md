@@ -14,6 +14,8 @@ python .agents/skills/kanvas/kanvas.py status
 ```
 Do not propose anything already on the board (in any state) or anything a human rejected in the task notes.
 
+Read the lessons (`.factory/run lessons list`). Do not propose work that an active lesson already rules out, and cite the lesson or decision a proposal relies on in its constraints, for example "Based on L-002". Then run `.factory/run lessons check-candidates`: each lesson listed there keeps coming back and should become a deterministic check, which is a good proposal.
+
 ## 2. Look for evidence, not ideas
 Every proposal starts from something you can point to with a file:line or the output of a command:
 - `make check` or its coverage report: untested branches, type or lint warnings.
