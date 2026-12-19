@@ -14,6 +14,11 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 - `.factory/run <module>`: deterministic tools (`contract`, `risk_gate`, `kanvas_sync`, `architecture`, `ocr_gate`, `needs_you`, `attempts`, `lessons`, `recover`, `review_check`, `judge_check`, `doctor`).
 - `.factory/lessons.md`: curated lessons with evidence; a lesson that keeps coming back should become a deterministic check.
 
+## Starting a session
+- Serve the board and keep it running: `python .agents/skills/kanvas/kanvas.py serve` (it attaches to a Kanvas already running for another project).
+- If Orca runs the factory automations here, check that the execution automation and its watcher are running.
+- Be proactive: when the board or a watcher is down, say so and offer to start it. Ask before enabling automations, YOLO, or login services.
+
 ## Non-negotiable rules
 - `make check` must be green before any PR. If it does not exist, create it before touching anything else.
 - Never edit or weaken the test that judges your change; if the test is wrong, stop and note it in Kanvas.

@@ -7,10 +7,33 @@ Orca runs the factory without you opening terminals: each run of an automation w
 | Automation | Trigger | What it does |
 |---|---|---|
 | `factory: discover opportunities` | weekdays 08:00 | Analyzes the repo and proposes up to 5 tasks with contracts in Kanvas. Does not touch code. |
-| `factory: execute contracts` | hourly, with a precheck | If `kanvas_sync actionable` returns a task ready to start or to resume, runs one with `execute-contract` and opens a PR with `verify-and-pr`. Before each attempt it chooses the coding model with `model_routing select`. |
+| `factory: execute contracts` | hourly, with a precheck | If `kanvas_sync actionable` has a task, or `needs-contract` has one in `proposed`/`todo`, contracts the missing ones (a note signed `factory-planner` when Kanvas does not let agents edit the task) and runs one with `execute-contract`, opening a PR with `verify-and-pr`. Before each attempt it chooses the coding model with `model_routing select`. |
 | `factory: needs you digest` | weekdays 18:00, with a precheck | If `needs_you` finds anything waiting on you, posts the digest: proposals to approve, work to review, stalled tasks, tier-3 PRs, and stuck or stale factory PRs. Read-only. |
 
 The digest is also useful by hand: `.factory/run needs_you` (Markdown), `--format json`, `--stale-days N`, or `--no-github` to skip pull requests. Besides proposals, reviews, and stuck pull requests, it lists open questions, tasks the loop stopped, interrupted deliveries, and pull requests rejected by test integrity. It reads pull requests with `gh` when it is installed and signed in, otherwise from the GitHub API with `GITHUB_TOKEN` or `GH_TOKEN`.
+
+## First run after cloning or starting a project
+
+When you clone software-factory or bootstrap the factory into a new project, an agent starts the
+moving parts and asks the human about the rest. It never enables automations, YOLO, or login
+services silently.
+
+1. **Serve the board and keep it open.** In each project: `python .agents/skills/kanvas/kanvas.py serve`.
+   One Kanvas server holds every board; running `serve` from another project adds its board to the
+   server already running (switch with "Open boards" in the board menu).
+2. **Create the automations** (they are created disabled):
+   `templates/orca/factory-automations.sh id:<repoId> "$PWD/kanvas.json"` (see Setup below).
+3. **Ask the human what to enable** with `orca automations list --json`. At minimum, "factory:
+   execute contracts" makes the loop react; discovery and the digest are optional.
+4. **Enable the chosen ones:** `orca automations edit <automationId> --enabled --json`.
+5. **Start the watcher** so the board reacts immediately instead of waiting for the hourly run:
+   `templates/orca/factory-watcher.sh "$PWD" <execution-automation-id>` in the background, or the
+   launchd/systemd unit below (fill in the placeholders first).
+6. **Confirm and report:** `orca automations list --json` and `pgrep -fl factory-watcher`. Tell the
+   human what is running and what still needs them (proposals to approve, YOLO, the plist).
+
+If any of this is already running, do not duplicate it: attach to the existing Kanvas server, list
+the automations, and check the watcher process first.
 
 ## Reacting to the board without waiting for the hourly run
 
