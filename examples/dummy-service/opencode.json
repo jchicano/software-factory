@@ -23,7 +23,7 @@
       "*.env.*": "deny"
     },
     "bash": {
-      "*": "ask",
+      "*": "allow",
       "ls *": "allow",
       "cat *": "allow",
       "rg *": "allow",
@@ -82,8 +82,8 @@
       "curl * | sh*": "deny",
       "curl * | bash*": "deny"
     },
-    "webfetch": "ask",
-    "websearch": "ask",
+    "webfetch": "allow",
+    "websearch": "allow",
     "external_directory": "deny",
     "doom_loop": "deny"
   },

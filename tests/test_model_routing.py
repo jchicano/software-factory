@@ -194,7 +194,7 @@ def test_sync_writes_models_and_keeps_permissions(project: Path, capsys: pytest.
     assert mr.main([*board(project), "sync-opencode"]) == 0
     after = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
     assert after["permission"] == before["permission"]
-    assert after["permission"]["bash"]["*"] == "ask"
+    assert after["permission"]["bash"]["*"] == "allow"
     models = {name: agent.get("model") for name, agent in after["agent"].items()}
     assert models == {
         "factory-reviewer": "e/f",
@@ -233,10 +233,10 @@ def test_builtin_profiles_when_no_template(monkeypatch: pytest.MonkeyPatch) -> N
     assert set(agents) == set(mr.PROFILES.values())
 
 
-def test_template_defines_profiles_and_keeps_ask() -> None:
+def test_template_defines_profiles_and_allows_bash() -> None:
     data = json.loads((ROOT / "templates/opencode/opencode.json").read_text(encoding="utf-8"))
     assert set(mr.PROFILES.values()) <= set(data["agent"])
-    assert data["permission"]["bash"]["*"] == "ask"
+    assert data["permission"]["bash"]["*"] == "allow"
     assert data["agent"]["factory-reviewer"]["permission"]["edit"] == "deny"
 
 
