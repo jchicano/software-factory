@@ -7,6 +7,13 @@ description: Autonomously carry out a task approved on the Kanvas board from its
 
 The contract is the only source of truth: if something is not in it, you do not do it. You work on a `factory/<ID>` branch inside your worktree.
 
+This runs unattended: **never wait on an interactive prompt**. When you need the human, use
+`kanvas.py ask` on the task (and say the same in your final message), then stop. `kanvas_sync
+actionable` already leaves out tasks without a contract; the automation asks you to contract them
+first when the description is concrete enough (a note signed `factory-planner` on an approved task,
+or `edit` on a proposal). If the description is too vague for `done_when` criteria, do not guess:
+note the question on the board and stop.
+
 ## 0. Pick up the task
 First ask the board what is actionable. It lists tasks ready to start and tasks ready to
 **resume** because the human replied on the board or sent the task back from review, with the

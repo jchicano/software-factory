@@ -91,6 +91,10 @@ def test_contract_block_round_trip(contract_data: dict[str, object]) -> None:
     assert found is not None
     assert found.goal == contract.goal
     assert ks.extract_contract({"desc": "no contract"}) is None
+    in_note = ks.extract_contract({"desc": "an idea", "notes": [{"text": "chat"}, {"text": desc}]})
+    assert in_note is not None and in_note.goal == contract.goal
+    newest = ks.extract_contract({"notes": [{"text": desc}, {"text": desc.replace(contract.goal, "newer goal")}]})
+    assert newest is not None and newest.goal == "newer goal"
     with pytest.raises(ContractError, match="invalid JSON"):
         ks.extract_contract({"desc": "```factory-contract\n{roto\n```"})
 
@@ -102,6 +106,24 @@ def test_invalid_contract_and_missing_contract_are_reported() -> None:
     errors, warnings = ks.validate_board(board)
     assert any("invalid contract" in e for e in errors)
     assert any("FT-01: no factory-contract block" in w for w in warnings)
+
+
+def test_needs_contract_lists_only_missing_blocks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    board = copy.deepcopy(ks.load_board(DUMMY / "kanvas.json"))
+    missing = board["tasks"][1]
+    missing["desc"] = "an idea typed in the panel"
+    board["tasks"][3]["desc"] = "```factory-contract\n{}\n```"  # invalid, but present: validate reports it
+    path = write_json(tmp_path / "kanvas.json", board)
+    assert [t["id"] for t in ks.needs_contract(ks.load_board(path))] == [missing["id"]]
+    assert ks.main(["--board", str(path), "needs-contract", "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows == [{"id": missing["id"], "title": missing["title"], "state": missing["state"]}]
+    assert ks.main(["--board", str(path), "needs-contract"]) == 0
+    assert f"{missing['id']}  [{missing['state']}]" in capsys.readouterr().out
+    assert ks.main(["--board", str(path), "needs-contract", "--state", "done"]) == 0
+    assert "Every task has a contract." in capsys.readouterr().out
+    assert ks.main(["--board", str(DUMMY / "kanvas.json"), "needs-contract"]) == 0
+    assert "Every task has a contract." in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

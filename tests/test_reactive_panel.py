@@ -140,6 +140,16 @@ def test_agent_notes_do_not_count_as_feedback(project: Path) -> None:
     assert actionable(project)["resume"] == []
 
 
+def test_task_without_contract_is_not_actionable(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    edit_board(project, "QA-02", desc="an idea typed in the panel")
+    kanvas(project, "note", "QA-02", "what about this?")
+    result = actionable(project)
+    assert "QA-02" not in {t["id"] for t in result["start"]}
+    assert "QA-02" not in {t["id"] for t in result["resume"]}
+    assert fb.main(["--board", str(board_file(project)), "actionable"]) == 0
+    assert "Waiting for a contract, not actionable: QA-02 (todo)" in capsys.readouterr().out
+
+
 def test_ack_hides_notes_until_a_newer_one_arrives(project: Path) -> None:
     kanvas(project, "note", "QA-02", "first")
     board = ["--board", str(board_file(project))]

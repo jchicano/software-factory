@@ -38,7 +38,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from factory.kanvas_sync import BoardError, find_board, load_board
+from factory.kanvas_sync import BoardError, find_board, has_contract, load_board
 
 PR_FIELDS = "number,title,url,headRefName,labels,createdAt,updatedAt,isDraft,mergeStateStatus,statusCheckRollup"
 STUCK_STATES = frozenset({"BLOCKED", "DIRTY", "UNSTABLE", "BEHIND"})
@@ -111,7 +111,14 @@ def board_items(board: dict[str, Any], now: datetime, stale_days: int) -> list[I
         stale = age is not None and age >= stale_days
         title = str(task.get("title", ""))
         if state == "proposed":
-            items.append(Item("approve", task["id"], title, "proposal waiting for your approval", age, stale))
+            why = "proposal waiting for your approval"
+            if not has_contract(task):
+                why += " (no contract yet: the planner can add one)"
+            items.append(Item("approve", task["id"], title, why, age, stale))
+        elif state == "todo" and not has_contract(task):
+            items.append(
+                Item("contract", task["id"], title, "approved without a contract: add one in the board", age, stale)
+            )
         elif state == "review":
             items.append(Item("review", task["id"], title, "finished work waiting for your review", age, stale))
         elif state == "doing" and open_question(task):
@@ -256,6 +263,7 @@ def _pr_list(data: object) -> list[dict[str, Any]]:
 
 SECTIONS = (
     ("approve", "Proposals to approve"),
+    ("contract", "Tasks waiting for a contract"),
     ("review", "Finished work to review"),
     ("question", "Questions waiting for your answer"),
     ("recovery", "Deliveries interrupted by a crash"),

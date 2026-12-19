@@ -11,8 +11,11 @@ Kanvas 0.5 stores the plan in `kanvas.json` (format 1) and requires agents to ch
 ## Contracts on the board
 `kanvas_sync propose` turns JSON contracts into proposals through `kanvas.py batch`. The description starts with what you need to decide (goal, deliverable, risk, done criteria) and ends with the `factory-contract` block that agents read.
 
+Tasks you create yourself in the panel start **without** a contract, and the factory does not run them: `kanvas_sync actionable` leaves them out, and `needs_you` lists the approved ones under "Tasks waiting for a contract". The execution automation contracts them before running them: it derives the contract from the description and writes it where Kanvas lets agents write: `edit` on a proposal, or a note signed `factory-planner` on an approved task (the newest contract wins; the description always has priority). If the description is too vague for done criteria, it asks on the board instead of guessing.
+
 ```bash
 python -m factory.kanvas_sync validate                 # kanvas.py check rules + valid contracts
+python -m factory.kanvas_sync needs-contract [--json]  # tasks without a factory-contract block
 python -m factory.kanvas_sync ready [--json]           # same as kanvas.py ready, with tier and YOLO
 python -m factory.kanvas_sync contract QA-02 -o c.json
 python -m factory.kanvas_sync --as opencode propose c1.json c2.json --group Quality --prefix QA

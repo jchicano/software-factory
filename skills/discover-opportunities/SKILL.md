@@ -21,6 +21,20 @@ python .agents/skills/kanvas/kanvas.py status
 ```
 Do not propose anything already on the board (in any state) or anything a human rejected in the task notes.
 
+## 1b. Give a contract to proposals the human created
+A task created from the board panel has no `factory-contract` block, and the factory cannot run it.
+List them: `.factory/run kanvas_sync needs-contract --json`.
+For every task in state `proposed` (never `todo`, `doing` or `review`: approved tasks belong to the
+human), derive the contract from its title and description, validate it
+(`.factory/run contract validate <file>`), and write it back into the proposal while keeping the
+human's text:
+```bash
+python .agents/skills/kanvas/kanvas.py edit <ID> --desc "<human text + factory-contract block>" -m "Added factory-contract from the description"
+```
+Use `--stdin` or `--file` for a long description. If the description is too vague to write
+`done_when` criteria, do not guess: add a note asking the human what finished means. At most 5 per
+session.
+
 Read the lessons (`.factory/run lessons list`). Do not propose work that an active lesson already rules out, and cite the lesson or decision a proposal relies on in its constraints, for example "Based on L-002". Then run `.factory/run lessons check-candidates`: each lesson listed there keeps coming back and should become a deterministic check, which is a good proposal.
 
 ## 2. Look for evidence, not ideas

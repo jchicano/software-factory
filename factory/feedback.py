@@ -27,7 +27,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from factory.kanvas_sync import load_board, ready_tasks, task_map, yolo_cover
+from factory.kanvas_sync import has_contract, load_board, needs_contract, ready_tasks, task_map, yolo_cover
 from factory.loop_common import LoopError, board_path, check_task_id, project_root, read_json, state_dir, write_json
 
 HUMAN = "human"
@@ -121,6 +121,8 @@ def actionable(root: Path, board: Path) -> dict[str, list[dict[str, Any]]]:
         state = str(task.get("state", ""))
         if state not in FEEDBACK_STATES:
             continue
+        if not has_contract(task):
+            continue
         notes = pending_notes(root, task)
         stopped = stopped_decision(root, task_id)
         returned = returned_from_review(root, task)
@@ -158,7 +160,7 @@ def actionable(root: Path, board: Path) -> dict[str, list[dict[str, Any]]]:
     start = [
         {"id": t["id"], "title": t.get("title", ""), "state": t.get("state"), "yolo": cover.get(t["id"].upper())}
         for t in ready
-        if str(t["id"]).upper() not in resume_ids
+        if str(t["id"]).upper() not in resume_ids and has_contract(t)
     ]
     return {"start": start, "resume": resume}
 
@@ -218,6 +220,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(json.dumps({**result, "unblocked": unblocked}, indent=2, ensure_ascii=False))
             else:
                 sys.stdout.write(render(result))
+                waiting = needs_contract(load_board(board))
+                if waiting:
+                    ids = ", ".join(f"{t['id']} ({t.get('state')})" for t in waiting)
+                    print(
+                        f"Waiting for a contract, not actionable: {ids}. "
+                        "The planner can add one to a proposal; an approved task needs the human in the board."
+                    )
             return 0
         if not args.id:
             parser.error(f"{args.cmd} needs a task id")

@@ -234,14 +234,26 @@ def validate_board(board: Board) -> tuple[list[str], list[str]]:
 
 
 def extract_contract(task: Task) -> Contract | None:
-    match = CONTRACT_RE.search(str(task.get("desc") or ""))
-    if not match:
-        return None
-    try:
-        data = json.loads(match.group(1))
-    except json.JSONDecodeError as e:
-        raise ContractError([f"factory-contract block with invalid JSON: {e}"]) from None
-    return parse_contract(data)
+    """The contract in the description, or the newest one an agent left in a note.
+
+    The board panel creates tasks in `todo`, and Kanvas only lets agents edit proposals, so a
+    note is the only way an agent can contract an approved task. The description wins, then the
+    newest note.
+    """
+    sources = [str(task.get("desc") or "")]
+    notes = task.get("notes")
+    if isinstance(notes, list):
+        sources += [str(n.get("text") or "") for n in reversed(notes) if isinstance(n, dict)]
+    for text in sources:
+        match = CONTRACT_RE.search(text)
+        if not match:
+            continue
+        try:
+            data = json.loads(match.group(1))
+        except json.JSONDecodeError as e:
+            raise ContractError([f"factory-contract block with invalid JSON: {e}"]) from None
+        return parse_contract(data)
+    return None
 
 
 def contract_description(contract: Contract) -> str:
@@ -264,6 +276,23 @@ def ready_tasks(board: Board) -> list[Task]:
     """Same as `kanvas.py ready`: todo tasks whose dependencies are all done."""
     tasks = task_map(board)
     return [t for t in board["tasks"] if view_state(t, tasks) == "todo"]
+
+
+def has_contract(task: Task) -> bool:
+    """Whether the task carries a factory-contract block; an invalid block counts as present (validate reports it)."""
+    try:
+        return extract_contract(task) is not None
+    except ContractError:
+        return True
+
+
+def needs_contract(board: Board) -> list[Task]:
+    """Tasks that are not done and carry no factory-contract block, in board order.
+
+    A task created in the board panel starts without a contract. The planner can add one to a
+    proposal (`kanvas.py edit`); an approved task belongs to the human, who edits it in the panel.
+    """
+    return [t for t in board["tasks"] if str(t.get("state", "")) != "done" and not has_contract(t)]
 
 
 def proposal_batch(contracts: Sequence[Contract], group: str, prefix: str | None = None) -> dict[str, Any]:
@@ -398,6 +427,21 @@ def _row(task: Task, cover: dict[str, str]) -> dict[str, Any]:
     }
 
 
+def _print_needs_contract(board: Board, as_json: bool, states: str | None = None) -> None:
+    wanted = {s.strip() for s in states.split(",")} if states else None
+    rows = [
+        {"id": t["id"], "title": t.get("title", ""), "state": t.get("state")}
+        for t in needs_contract(board)
+        if wanted is None or str(t.get("state")) in wanted
+    ]
+    if as_json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+    elif not rows:
+        print("Every task has a contract.")
+    for row in [] if as_json else rows:
+        print(f"{row['id']}  [{row['state']}]  {row['title']}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="factory.kanvas_sync", description=__doc__.split("\n")[0])
     parser.add_argument("--board", type=Path, help="path to kanvas.json (searched upward by default)")
@@ -406,6 +450,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub.add_parser("validate", help="validate the board and its contracts")
     r = sub.add_parser("ready", help="unblocked tasks ready to start")
     r.add_argument("--json", action="store_true")
+    nc = sub.add_parser("needs-contract", help="tasks without a factory-contract block")
+    nc.add_argument("--json", action="store_true")
+    nc.add_argument("--state", help="only these states, comma separated (e.g. proposed,todo)")
     c = sub.add_parser("contract", help="extract a task's contract")
     c.add_argument("id")
     c.add_argument("-o", "--output", type=Path)
@@ -474,6 +521,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             for row in [] if args.json else rows:
                 yolo = f"  (YOLO via {row['yolo']})" if row["yolo"] else ""
                 print(f"{row['id']}  [{row['tier'] or 'no contract'}]  {row['title']}{yolo}")
+            return 0
+        if args.cmd == "needs-contract":
+            _print_needs_contract(board, args.json, args.state)
             return 0
         if args.cmd == "contract":
             task = task_map(board).get(args.id.upper())

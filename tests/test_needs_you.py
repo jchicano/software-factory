@@ -40,8 +40,27 @@ def board(tmp_path: Path, tasks: list[dict[str, Any]]) -> Path:
     return write_json(tmp_path / "kanvas.json", data)
 
 
+CONTRACT = (
+    "```factory-contract\n"
+    + json.dumps(
+        {
+            "goal": "x",
+            "inputs": ["a"],
+            "output": "b",
+            "constraints": ["keep the API"],
+            "done_when": ["cmd: make check"],
+            "reversibility_tier": "tier-1-auto",
+        }
+    )
+    + "\n```"
+)
+
+
 def t(task_id: str, state: str, at: str = "2026-12-24T12:00:00Z", **extra: Any) -> dict[str, Any]:
-    return {"id": task_id, "title": f"Task {task_id}", "state": state, "group": "QA", "deps": [], "at": at, **extra}
+    data = {"id": task_id, "title": f"Task {task_id}", "state": state, "group": "QA", "deps": [], "at": at}
+    data["desc"] = f"Task {task_id}\n{CONTRACT}"
+    data.update(extra)
+    return data
 
 
 @pytest.mark.parametrize(
@@ -94,6 +113,38 @@ def test_board_items_by_state_and_staleness(tmp_path: Path) -> None:
         ("review", "QA-03", False, 1),
         ("stalled", "QA-05", True, 24),
     }
+
+
+def test_contract_items_for_tasks_created_in_the_panel(tmp_path: Path) -> None:
+    block = (
+        "```factory-contract\n"
+        + json.dumps(
+            {
+                "goal": "x",
+                "inputs": ["a"],
+                "output": "b",
+                "constraints": [],
+                "done_when": ["cmd: make check"],
+                "reversibility_tier": "tier-1-auto",
+            }
+        )
+        + "\n```"
+    )
+    path = board(
+        tmp_path,
+        [
+            t("QA-01", "proposed", desc=""),
+            t("QA-02", "proposed", desc=f"idea\n{block}"),
+            t("QA-03", "todo", desc=""),
+            t("QA-04", "todo", desc=f"idea\n{block}"),
+        ],
+    )
+    items = ny.board_items(load_board(path), NOW_DT, 3)
+    assert {(i.kind, i.ref) for i in items} == {("approve", "QA-01"), ("approve", "QA-02"), ("contract", "QA-03")}
+    by_ref = {i.ref: i for i in items}
+    assert "no contract yet" in by_ref["QA-01"].why
+    assert "no contract yet" not in by_ref["QA-02"].why
+    assert "add one in the board" in by_ref["QA-03"].why
 
 
 def test_task_without_timestamps_is_listed_but_never_stale(tmp_path: Path) -> None:
