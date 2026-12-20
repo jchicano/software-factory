@@ -53,7 +53,18 @@ gh pr create --base "${base#origin/}" --head factory/<ID> --title "<ID>: <title>
 
 Before opening a PR, run `.factory/run recover <ID>`: if a PR for this branch already exists (a previous session opened it before crashing), do not open another one.
 
-## 5. Kanvas
+## 5. Serve it for the review
+When the project has a dev server (`dev` script, `make run`, ...), start it from your worktree on a
+free port that does not collide with the main checkout, detached from this run:
+```bash
+lsof -nP -iTCP:5173 -sTCP:LISTEN      # the port the main checkout uses, if any
+nohup npm run dev -- --port 5174 > .factory/runs/<ID>/dev-server.log 2>&1 &
+```
+Adapt the command to the project. Reuse the server when it already runs for this branch. Put the
+URL first under "what to check" in the summary and in the PR body. Without a dev server, say how to
+review instead (command, tests, screenshots).
+
+## 6. Kanvas
 ```bash
 .factory/run kanvas_sync --as opencode finish <ID> --summary-file .factory/work/<ID>/summary.md
 ```
