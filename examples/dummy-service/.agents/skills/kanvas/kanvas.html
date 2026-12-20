@@ -3945,8 +3945,15 @@ function renderPanel() {
   // A task opens at the top. Rebuilding the panel lets the browser shift its scroll position as text areas grow, so a
   // re-render of the same task puts back the reader's place.
   const place = !panel.hidden && same(panel.dataset.task, t.id) ? panel.scrollTop : 0;
+  // The newest note lives in the "now" card at the top, far from the note form at the bottom:
+  // a reader who is at the bottom is following the conversation, so a new note brings it into
+  // view instead of growing the page under them. A reader who scrolled up keeps their place.
+  const atBottom = place > 0 && panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 200;
+  const last = t.notes[t.notes.length - 1], sig = `${t.notes.length}|${last ? last.at : ""}`;
+  const noteAdded = same(panel.dataset.task, t.id) && panel.dataset.noteSig !== undefined && sig !== panel.dataset.noteSig;
+  panel.dataset.noteSig = sig;
   keepPanelFocus(panel, () => fillPanel(panel, t));
-  panel.scrollTop = place;
+  panel.scrollTop = noteAdded && atBottom ? 0 : place;
 }
 
 function fillPanel(panel, t) {
