@@ -3934,7 +3934,10 @@ function renderPanel() {
   const panel = $("#panel");
   const t = ui.selected && get(ui.selected);
   if (!t) { showPanel(panel, false); return; }
-  if (panel.contains(document.activeElement) && document.activeElement.matches("input:not([type=checkbox]), textarea, select")) {
+  // Defer only while a real draft is in the focused field: an empty focused box must not freeze the
+  // panel, or a saved note or an agent's reply would not show until the human types again.
+  const typing = panel.contains(document.activeElement) && document.activeElement.matches("input:not([type=checkbox]), textarea, select");
+  if (typing && String(document.activeElement.value ?? "").trim()) {
     ui.panelStale = true;
     return;
   }
