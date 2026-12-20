@@ -201,7 +201,7 @@ def task_feedback(root: Path, board: Path, task_id: str) -> dict[str, Any]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="factory.feedback", description="tasks ready to start or resume")
     parser.add_argument("--board", type=Path)
-    parser.add_argument("cmd", choices=("actionable", "feedback", "ack"))
+    parser.add_argument("cmd", choices=("actionable", "runnable", "feedback", "ack"))
     parser.add_argument("id", nargs="?")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -228,6 +228,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "The planner can add one to a proposal; an approved task needs the human in the board."
                     )
             return 0
+        if args.cmd == "runnable":
+            result = actionable(root, board)
+            contractable = [t for t in needs_contract(load_board(board)) if str(t.get("state")) in ("proposed", "todo")]
+            if result["start"] or result["resume"] or contractable:
+                return 0
+            print("Nothing to run: no actionable task and no contractable task.")
+            return 1
         if not args.id:
             parser.error(f"{args.cmd} needs a task id")
         task_id = check_task_id(args.id)

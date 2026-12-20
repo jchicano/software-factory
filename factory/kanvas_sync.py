@@ -9,7 +9,9 @@ leaves to the human, accepting a task as `done`, is what a merged pull request
 means for the factory: `mark-merged` makes it with the project's own Kanvas code
 (its lock, atomic write, and serialization), so the file stays exactly as Kanvas writes it.
 
-Each task's contract travels in its description, in a `factory-contract` block:
+Each task's contract travels in its description (or, when the task is already
+approved and Kanvas does not let agents edit it, in the newest agent note), in a
+`factory-contract` block:
 
     ```factory-contract
     {"goal": "...", "reversibility_tier": "tier-1-auto", ...}
@@ -238,12 +240,17 @@ def extract_contract(task: Task) -> Contract | None:
 
     The board panel creates tasks in `todo`, and Kanvas only lets agents edit proposals, so a
     note is the only way an agent can contract an approved task. The description wins, then the
-    newest note.
+    newest agent note (a human note never carries a contract: the human edits the task itself).
+    A malformed block stops the search instead of falling back to an older contract.
     """
     sources = [str(task.get("desc") or "")]
     notes = task.get("notes")
     if isinstance(notes, list):
-        sources += [str(n.get("text") or "") for n in reversed(notes) if isinstance(n, dict)]
+        sources += [
+            str(n.get("text") or "")
+            for n in reversed(notes)
+            if isinstance(n, dict) and str(n.get("by", "")).lower() != "human"
+        ]
     for text in sources:
         match = CONTRACT_RE.search(text)
         if not match:
@@ -278,21 +285,32 @@ def ready_tasks(board: Board) -> list[Task]:
     return [t for t in board["tasks"] if view_state(t, tasks) == "todo"]
 
 
-def has_contract(task: Task) -> bool:
-    """Whether the task carries a factory-contract block; an invalid block counts as present (validate reports it)."""
+def contract_of(task: Task) -> tuple[Contract | None, str | None]:
+    """The task's contract, and why it cannot run if it cannot: one answer for every caller."""
     try:
-        return extract_contract(task) is not None
-    except ContractError:
-        return True
+        contract = extract_contract(task)
+    except ContractError as e:
+        return None, f"invalid contract: {e}"
+    return (contract, None) if contract is not None else (None, "no factory-contract block")
+
+
+def contract_problem(task: Task) -> str | None:
+    return contract_of(task)[1]
+
+
+def has_contract(task: Task) -> bool:
+    """Whether the task has a valid contract the factory can run."""
+    return contract_problem(task) is None
 
 
 def needs_contract(board: Board) -> list[Task]:
-    """Tasks that are not done and carry no factory-contract block, in board order.
+    """Tasks that are not done and have no valid contract, in board order.
 
-    A task created in the board panel starts without a contract. The planner can add one to a
-    proposal (`kanvas.py edit`); an approved task belongs to the human, who edits it in the panel.
+    A task created in the board panel starts without one, and an invalid block counts too: the
+    planner repairs it. It writes proposals with `kanvas.py edit`; for an approved task it adds
+    the contract as a note, since Kanvas does not let agents edit approved tasks.
     """
-    return [t for t in board["tasks"] if str(t.get("state", "")) != "done" and not has_contract(t)]
+    return [t for t in board["tasks"] if str(t.get("state", "")) != "done" and contract_problem(t)]
 
 
 def proposal_batch(contracts: Sequence[Contract], group: str, prefix: str | None = None) -> dict[str, Any]:
@@ -414,10 +432,7 @@ class _NoChange(Exception):
 
 
 def _row(task: Task, cover: dict[str, str]) -> dict[str, Any]:
-    try:
-        contract = extract_contract(task)
-    except ContractError:
-        contract = None
+    contract, _ = contract_of(task)
     return {
         "id": task["id"],
         "title": task.get("title", ""),
@@ -430,7 +445,7 @@ def _row(task: Task, cover: dict[str, str]) -> dict[str, Any]:
 def _print_needs_contract(board: Board, as_json: bool, states: str | None = None) -> None:
     wanted = {s.strip() for s in states.split(",")} if states else None
     rows = [
-        {"id": t["id"], "title": t.get("title", ""), "state": t.get("state")}
+        {"id": t["id"], "title": t.get("title", ""), "state": t.get("state"), "problem": contract_problem(t)}
         for t in needs_contract(board)
         if wanted is None or str(t.get("state")) in wanted
     ]
@@ -439,7 +454,7 @@ def _print_needs_contract(board: Board, as_json: bool, states: str | None = None
     elif not rows:
         print("Every task has a contract.")
     for row in [] if as_json else rows:
-        print(f"{row['id']}  [{row['state']}]  {row['title']}")
+        print(f"{row['id']}  [{row['state']}]  {row['title']}  - {row['problem']}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -474,6 +489,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     n.add_argument("text")
     a = sub.add_parser("actionable", help="tasks ready to start, or to resume because the human replied")
     a.add_argument("--json", action="store_true")
+    sub.add_parser("runnable", help="exit 0 if a task can run or be contracted, 1 otherwise")
     fb = sub.add_parser("feedback", help="unread human notes on a task")
     fb.add_argument("id")
     fb.add_argument("--json", action="store_true")
@@ -488,7 +504,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "mark-merged":
         return _main_mark_merged(args)
-    if args.cmd in ("actionable", "feedback", "ack"):
+    if args.cmd in ("actionable", "runnable", "feedback", "ack"):
         from factory import feedback
 
         forwarded = ["--board", str(args.board)] if args.board else []

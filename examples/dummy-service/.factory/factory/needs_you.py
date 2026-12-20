@@ -38,7 +38,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from factory.kanvas_sync import BoardError, find_board, has_contract, load_board
+from factory.kanvas_sync import BoardError, contract_problem, find_board, load_board
 
 PR_FIELDS = "number,title,url,headRefName,labels,createdAt,updatedAt,isDraft,mergeStateStatus,statusCheckRollup"
 STUCK_STATES = frozenset({"BLOCKED", "DIRTY", "UNSTABLE", "BEHIND"})
@@ -110,14 +110,15 @@ def board_items(board: dict[str, Any], now: datetime, stale_days: int) -> list[I
         age = _age(last_update(task), now)
         stale = age is not None and age >= stale_days
         title = str(task.get("title", ""))
+        problem = contract_problem(task)
         if state == "proposed":
             why = "proposal waiting for your approval"
-            if not has_contract(task):
-                why += " (no contract yet: the planner can add one)"
+            if problem:
+                why += f" ({problem}: the planner can add or fix it)"
             items.append(Item("approve", task["id"], title, why, age, stale))
-        elif state == "todo" and not has_contract(task):
+        elif state == "todo" and problem:
             items.append(
-                Item("contract", task["id"], title, "approved without a contract: add one in the board", age, stale)
+                Item("contract", task["id"], title, f"cannot run: {problem}; add or fix it in the board", age, stale)
             )
         elif state == "review":
             items.append(Item("review", task["id"], title, "finished work waiting for your review", age, stale))

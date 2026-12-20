@@ -150,6 +150,22 @@ def test_task_without_contract_is_not_actionable(project: Path, capsys: pytest.C
     assert "Waiting for a contract, not actionable: QA-02 (todo)" in capsys.readouterr().out
 
 
+def test_runnable_accepts_actionable_or_contractable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "kanvas.json"
+    path.write_text(
+        json.dumps({"version": 1, "groups": [], "tasks": [{"id": "QA-01", "title": "x", "state": "done", "deps": []}]}),
+        encoding="utf-8",
+    )
+    args = ["--board", str(path), "runnable"]
+    assert fb.main(args) == 1
+    assert "Nothing to run" in capsys.readouterr().out
+    path.write_text(
+        json.dumps({"version": 1, "groups": [], "tasks": [{"id": "QA-01", "title": "x", "state": "todo", "deps": []}]}),
+        encoding="utf-8",
+    )
+    assert fb.main(args) == 0
+
+
 def test_ack_hides_notes_until_a_newer_one_arrives(project: Path) -> None:
     kanvas(project, "note", "QA-02", "first")
     board = ["--board", str(board_file(project))]

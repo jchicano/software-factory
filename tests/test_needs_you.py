@@ -123,7 +123,7 @@ def test_contract_items_for_tasks_created_in_the_panel(tmp_path: Path) -> None:
                 "goal": "x",
                 "inputs": ["a"],
                 "output": "b",
-                "constraints": [],
+                "constraints": ["keep the API"],
                 "done_when": ["cmd: make check"],
                 "reversibility_tier": "tier-1-auto",
             }
@@ -137,14 +137,21 @@ def test_contract_items_for_tasks_created_in_the_panel(tmp_path: Path) -> None:
             t("QA-02", "proposed", desc=f"idea\n{block}"),
             t("QA-03", "todo", desc=""),
             t("QA-04", "todo", desc=f"idea\n{block}"),
+            t("QA-05", "todo", desc="```factory-contract\n{}\n```"),
         ],
     )
     items = ny.board_items(load_board(path), NOW_DT, 3)
-    assert {(i.kind, i.ref) for i in items} == {("approve", "QA-01"), ("approve", "QA-02"), ("contract", "QA-03")}
+    assert {(i.kind, i.ref) for i in items} == {
+        ("approve", "QA-01"),
+        ("approve", "QA-02"),
+        ("contract", "QA-03"),
+        ("contract", "QA-05"),
+    }
     by_ref = {i.ref: i for i in items}
-    assert "no contract yet" in by_ref["QA-01"].why
-    assert "no contract yet" not in by_ref["QA-02"].why
-    assert "add one in the board" in by_ref["QA-03"].why
+    assert "no factory-contract block" in by_ref["QA-01"].why
+    assert "no factory-contract block" not in by_ref["QA-02"].why
+    assert "add or fix it in the board" in by_ref["QA-03"].why
+    assert "invalid contract" in by_ref["QA-05"].why
 
 
 def test_task_without_timestamps_is_listed_but_never_stale(tmp_path: Path) -> None:
