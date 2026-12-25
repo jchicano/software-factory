@@ -26,7 +26,7 @@ Replace `master` with the project's default branch.
 ## GitHub setup
 1. Settings -> General -> **Allow auto-merge**.
 2. Protect the default branch (`master` here): require a PR and `factory-ci / check` as a required check. Do not require approvals, or tier-1 auto-merge will wait forever.
-3. Secrets for the second opinion: `OCR_LLM_URL`, `OCR_LLM_TOKEN`, `OCR_LLM_MODEL`, and `OCR_USE_ANTHROPIC=true` for Anthropic models. Without them, tier-2 never merges on its own.
+3. Secrets for the second opinion: `OCR_LLM_URL`, `OCR_LLM_TOKEN`, `OCR_LLM_MODEL`, `OCR_USE_ANTHROPIC` (`true` for Anthropic models, `false` for OpenAI-compatible ones), and optionally `OCR_LLM_EXTRA_HEADERS` (e.g. `x-opencode-session={ocr_session_key}` for OpenCode Go). Without them, tier-2 never merges on its own.
 4. `factory-gate.yml` uses `pull_request_target`: it only runs once it is on the default branch, and it always uses the base branch's policy.
 5. PRs from forks are ignored.
 

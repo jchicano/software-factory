@@ -26,7 +26,8 @@
 # kanvas.json are skipped. Commit identity: the FACTORY_GIT_NAME and FACTORY_GIT_EMAIL repository
 # variables, or else the repository owner's GitHub noreply address.
 #
-# Secrets for tier-2: OCR_LLM_URL, OCR_LLM_TOKEN, OCR_LLM_MODEL (plus OCR_USE_ANTHROPIC if applicable).
+# Secrets for tier-2: OCR_LLM_URL, OCR_LLM_TOKEN, OCR_LLM_MODEL (plus OCR_USE_ANTHROPIC if applicable,
+# and OCR_LLM_EXTRA_HEADERS for providers that need one, e.g. OpenCode Go: x-opencode-session={ocr_session_key}).
 name: factory-gate
 
 on:
@@ -165,6 +166,7 @@ jobs:
       OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
       OCR_LLM_TOKEN: ${{ secrets.OCR_LLM_TOKEN }}
       OCR_LLM_MODEL: ${{ secrets.OCR_LLM_MODEL }}
+      OCR_LLM_EXTRA_HEADERS: ${{ secrets.OCR_LLM_EXTRA_HEADERS }}
       OCR_USE_ANTHROPIC: ${{ secrets.OCR_USE_ANTHROPIC }}
       BASE_REF: ${{ github.event.pull_request.base.ref }}
       FACTORY_GIT_NAME: ${{ vars.FACTORY_GIT_NAME || github.repository_owner }}
