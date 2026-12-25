@@ -202,7 +202,7 @@ jobs:
         run: base/.factory/run ocr_gate ocr.sarif --block-on high | tee -a "$GITHUB_STEP_SUMMARY"
       # The direct-merge fallback reads this status later to know that OCR passed for this exact commit.
       - name: Record the second opinion for this commit
-        run: gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success -f context=factory/second-opinion -f description="Open Code Review passed for PR #$PR" >/dev/null
+        run: gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success -f context=factory/second-opinion -f description="Open Code Review passed for PR $PR" >/dev/null
       - name: Direct merge when auto-merge is disabled and factory-ci is already green
         if: needs.classify.outputs.auto_merge_setting != 'true'
         run: |
