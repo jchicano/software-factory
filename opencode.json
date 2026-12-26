@@ -104,19 +104,19 @@
           "rtk *": "allow"
         }
       },
-      "model": "opencode-go/subq-savant-1.4-free"
+      "model": "opencode/big-pickle"
     },
     "factory-planner": {
       "description": "Plans work: discovers opportunities and writes task contracts.",
       "mode": "primary",
       "prompt": "You plan work for this repository. Follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas, and stop. Do not edit code.",
-      "model": "opencode-go/subq-savant-1.4-free"
+      "model": "opencode/big-pickle"
     },
     "factory-coder": {
       "description": "Implements an approved contract (default coding model).",
       "mode": "primary",
       "prompt": "You implement one approved Kanvas task from its contract. Follow the execute-contract skill, then the verify-and-pr skill.",
-      "model": "opencode-go/subq-savant-1.4-free"
+      "model": "opencode/flint-v1.1-free"
     },
     "factory-coder-escalated": {
       "description": "Implements a contract after a failed attempt or on a higher tier (stronger model).",

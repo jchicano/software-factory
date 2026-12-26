@@ -1,10 +1,10 @@
 {
   "version": 1,
   "models": {
-    "planner": "opencode-go/subq-savant-1.4-free",
-    "coder": "opencode-go/subq-savant-1.4-free",
+    "planner": "opencode/big-pickle",
+    "coder": "opencode/flint-v1.1-free",
     "coder_escalated": "opencode-go/deepseek-v4.1-flash",
-    "reviewer": "opencode-go/subq-savant-1.4-free"
+    "reviewer": "opencode/big-pickle"
   },
   "default_tier": "tier-2-review",
   "deleted_min_tier": "tier-2-review",
