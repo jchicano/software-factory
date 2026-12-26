@@ -93,6 +93,10 @@ def test_custom_escalation_rules() -> None:
 
 
 def test_missing_section_gives_defaults(project: Path) -> None:
+    policy = project / "factory.policy.json"
+    data = json.loads(policy.read_text(encoding="utf-8"))
+    data.pop("models", None)
+    policy.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     config = mr.load_config(project)
     assert config == mr.ModelConfig()
 
@@ -260,7 +264,7 @@ def test_attempts_record_the_model(project: Path) -> None:
 
 def test_doctor_reports_models(project: Path) -> None:
     checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
-    assert checks["models"].status == "ok" and "coder=default" in checks["models"].detail
+    assert checks["models"].status == "ok" and "coder=opencode/flint-v1.1-free" in checks["models"].detail
     set_models(project, {"coder": "a/b"})
     checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
     assert checks["models"].status == "warn" and "out of sync" in checks["models"].detail

@@ -1,5 +1,11 @@
 {
   "version": 1,
+  "models": {
+    "planner": "opencode/big-pickle",
+    "coder": "opencode/flint-v1.1-free",
+    "coder_escalated": "opencode-go/deepseek-v4.1-flash",
+    "reviewer": "opencode/big-pickle"
+  },
   "default_tier": "tier-2-review",
   "deleted_min_tier": "tier-2-review",
   "limits": {
