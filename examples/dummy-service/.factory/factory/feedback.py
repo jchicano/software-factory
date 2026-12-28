@@ -110,6 +110,16 @@ def has_worked(root: Path, task_id: str) -> bool:
     return bool(record and record.get("attempts"))
 
 
+def passed_attempt_without_delivery(root: Path, task_id: str) -> bool:
+    """The last attempt passed but the task is still doing: the run died before the PR or review."""
+    record = attempt_record(root, task_id)
+    attempts = record.get("attempts") if isinstance(record, dict) else None
+    if not isinstance(attempts, list) or not attempts:
+        return False
+    last = attempts[-1]
+    return isinstance(last, dict) and last.get("status") == "passed"
+
+
 def actionable(root: Path, board: Path) -> dict[str, list[dict[str, Any]]]:
     data = load_board(board)
     cover = yolo_cover(data)
@@ -127,11 +137,12 @@ def actionable(root: Path, board: Path) -> dict[str, list[dict[str, Any]]]:
         stopped = stopped_decision(root, task_id)
         returned = returned_from_review(root, task)
         worked = has_worked(root, task_id)
+        passed = state == "doing" and passed_attempt_without_delivery(root, task_id)
         if state == "todo":
             # A todo task is actionable only when it is ready; it is a resume when work exists.
             if task_id not in ready_ids or not (returned or notes or worked):
                 continue
-        elif not notes:
+        elif not notes and not passed:
             continue
         if state == "review" and not notes:
             continue
@@ -142,6 +153,8 @@ def actionable(root: Path, board: Path) -> dict[str, list[dict[str, Any]]]:
             reasons.append(f"stopped ({stopped})")
         if notes:
             reasons.append(f"{len(notes)} unread human note(s)")
+        if passed:
+            reasons.append("previous attempt passed; delivery unfinished")
         if not reasons:
             reasons.append("work already started on its branch")
         resume.append(

@@ -30,7 +30,7 @@ If the result is `tier-3-human` and the contract said otherwise, say so in the P
 ```bash
 ocr review --from "$base" --audience agent
 ```
-(or `/ocr-review` inside OpenCode, or the `factory-reviewer` subagent). The reviewer uses the model from `.factory/run model_routing select --role reviewer`, which should differ from the coder model so the second opinion is independent. Fix `high`/`critical` findings and go back to step 1. For findings you dismiss, give the reason in the PR. In CI, the gate repeats this review for tier-2 and blocks auto-merge if any remain.
+(or `/ocr-review` inside OpenCode, or the `factory-reviewer` subagent). The reviewer runs unattended: it can read the diff and run verification commands, but it must never ask interactive questions; an unverifiable criterion is a FAIL. The reviewer uses the model from `.factory/run model_routing select --role reviewer`, which should differ from the coder model so the second opinion is independent. Fix `high`/`critical` findings and go back to step 1. For findings you dismiss, give the reason in the PR. In CI, the gate repeats this review for tier-2 and blocks auto-merge if any remain.
 
 Ask the independent reviewer to answer every `done_when` criterion on its own line, then give a final verdict:
 ```text

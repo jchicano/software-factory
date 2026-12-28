@@ -150,6 +150,14 @@ def test_task_without_contract_is_not_actionable(project: Path, capsys: pytest.C
     assert "Waiting for a contract, not actionable: QA-02 (todo)" in capsys.readouterr().out
 
 
+def test_doing_task_with_passed_attempt_is_resumable(project: Path) -> None:
+    kanvas(project, "start", "QA-02", "-m", "Plan", by="opencode")
+    assert cli_attempts(project, "start", "QA-02") == 0
+    assert cli_attempts(project, "record", "QA-02", "--status", "passed") == 0
+    resumed = {t["id"]: t for t in actionable(project)["resume"]}
+    assert resumed["QA-02"]["reason"] == "previous attempt passed; delivery unfinished"
+
+
 def test_runnable_accepts_actionable_or_contractable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = tmp_path / "kanvas.json"
     path.write_text(

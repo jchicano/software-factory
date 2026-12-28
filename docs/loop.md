@@ -60,7 +60,7 @@ the pull requests for `factory/QA-02`, and prints the next step:
 `--apply` performs only the steps that are safe to repeat: handing over a task whose PR is open,
 marking done a task whose PR is merged, and posting `needs-you` cases on the board. It never
 pushes and never opens a PR, so it cannot duplicate either. `recover --all` checks every task in
-progress, which suits the start of an automation.
+progress, which suits the start of an automation. A task left in `doing` whose last attempt is `passed` (the session died before the PR or review) is still actionable: `actionable` lists it with `previous attempt passed; delivery unfinished`.
 
 The digest does not wait for anyone to run `recover`: when it reads the open pull requests, it
 lists a task that is still in progress while its PR is open, and a task with two open PRs, under

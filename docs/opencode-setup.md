@@ -6,12 +6,14 @@ The `templates/opencode/opencode.json` template uses the OpenCode 1.x format (`p
 Rules are matched by pattern and **the last matching rule wins**, so the catch-all comes first.
 
 - `edit`: allowed except for `.github/`, `.factory/`, `.agents/skills/`, `factory.policy.json`, `opencode.json`, `kanvas.json`, and `.env`.
-- `bash`: `ask` by default. Allowed: read-only commands, `make`, Python, tests, `rtk`, `ocr`, `.factory/run`, the Kanvas CLI, local git, `git push` only to `factory/*` branches, and `gh pr create/view/checks/diff`. Denied: force-pushes, pushes to `main`/`master` (so the template works whichever is the default branch), `git reset --hard`, `git clean`, `--no-verify`, `git config`, `gh pr merge`, `gh secret`, `gh auth`, `gh api`, `gh repo`, `rm -rf`, `sudo`, `npm publish`, and `curl | sh`.
+- `bash`: allowed by default (the catch-all is `allow`), with explicit denies below. Allowed: read-only commands, `make`, Python, tests, `rtk`, `ocr`, `.factory/run`, the Kanvas CLI, local git, `git push` only to `factory/*` branches, and `gh pr create/view/checks/diff`. Denied: force-pushes, pushes to `main`/`master` (so the template works whichever is the default branch), `git reset --hard`, `git clean`, `--no-verify`, `git config`, `gh pr merge`, `gh secret`, `gh auth`, `gh api`, `gh repo`, `rm -rf`, `sudo`, `npm publish`, and `curl | sh`.
+- `webfetch` and `websearch`: allowed.
 - `external_directory`: denied (each agent stays inside its worktree).
 - `doom_loop`: denied (the same call three times in a row stops the loop).
-- `factory-reviewer` subagent: cannot edit; only `git diff/log/show`, `rg`, `ocr`, and `rtk`.
+- `question`: denied, so unattended agents cannot block on interactive questions; they ask the human on the Kanvas board and stop.
+- `factory-reviewer` subagent: cannot edit; can inspect the diff with `git diff/log/show`, `rg`, `ocr`, `rtk`, and run read-only verification commands (tests, typecheck, lint, build). It never asks interactive questions: unverifiable evidence is a FAIL.
 
-Note: with `opencode run --auto`, `ask` prompts are approved automatically; only `deny` protects you in unattended mode. That is why everything destructive is `deny`.
+Only `deny` protects you in unattended mode; everything destructive is `deny`.
 
 ## Installation (once per project)
 ```bash
@@ -62,6 +64,8 @@ Then copy the models into the OpenCode agent profiles, which keeps permissions a
 .factory/run model_routing sync-opencode --check
 ```
 
-`bootstrap --update` runs the same sync. The profiles are `factory-planner`, `factory-coder`, and `factory-coder-escalated` (primary agents) and `factory-reviewer` (subagent, which cannot edit). They keep the global permissions, including `"*": "ask"` for bash.
+`bootstrap --update` runs the same sync. The profiles are `factory-planner`, `factory-coder`, and `factory-coder-escalated` (primary agents) and `factory-reviewer` (subagent, which cannot edit). They keep the global permissions, including `bash: allow` with explicit denies.
 
 `.factory/run model_routing select --role coder --task QA-02` prints the model, the profile, and the reason, for example `role=coder tier=tier-1-auto attempt=2 -> escalated: 1 prior failed attempt`. Add `--format json` for scripts. The agent records the model with `attempts start <ID> --model <model>`, and `run.json` and `SUMMARY.md` of the attempt show it. `doctor` lists the configured models and warns when `opencode.json` is out of sync.
+
+Orca project automations launch OpenCode with its default agent and model; Orca's CLI accepts `--model`/`--agent` only for bot automations. Use `factory-planner`/`factory-coder` profiles interactively (`opencode run --agent factory-coder ...`) when you need the profile's model and prompt; `model_routing select` in unattended runs records the intended role model in attempt evidence.
