@@ -42,13 +42,13 @@ jobs:
             python -m pip install pytest pytest-cov ruff mypy
           fi
       - name: Lessons file is well formed
-        run: python -m factory.lessons validate
+        run: .factory/run lessons validate
       - name: Valid Kanvas board and tasks with contracts
-        run: python -m factory.kanvas_sync --board kanvas.json validate
+        run: .factory/run kanvas_sync validate
       - name: Layered architecture
-        run: python -m factory.architecture --policy examples/dummy-service/factory.policy.json --root examples/dummy-service
+        run: .factory/run architecture
       - name: Project checks
-        run: make check PY=python
+        run: make check
 
   # Test integrity runs as its own job so a rejection shows up as a check named "test-integrity".
   # needs_you lists that failed check as a test-integrity rejection, with a link to the run.
@@ -83,4 +83,4 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_BRANCH: ${{ github.head_ref }}
-        run: python -m factory.judge_check --base "origin/$BASE_REF" --head "$HEAD_SHA" --branch "$HEAD_BRANCH" --command "make check PY=python"
+        run: .factory/run judge_check --base "origin/$BASE_REF" --head "$HEAD_SHA" --branch "$HEAD_BRANCH" --command "make check"
