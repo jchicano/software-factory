@@ -213,6 +213,15 @@ def resolve(root: Path, board: Path | None, role: str, task: str | None, policy:
 # --- sync-opencode -------------------------------------------------------------------------------
 
 
+def opencode_config_format(data: dict[str, Any]) -> str:
+    """Return 'v2', 'v1', or 'unknown' for a parsed opencode.json object."""
+    if "permissions" in data or "agents" in data:
+        return "v2"
+    if "permission" in data or "agent" in data:
+        return "v1"
+    return "unknown"
+
+
 def sync_opencode(root: Path, opencode: Path, policy: Path | None, check: bool) -> tuple[int, list[str]]:
     """Write the configured models into the factory agent profiles, keeping everything else."""
     config = load_config(root, policy, opencode=None)
@@ -220,7 +229,9 @@ def sync_opencode(root: Path, opencode: Path, policy: Path | None, check: bool) 
         raise LoopError(f"{opencode} not found")
     original = opencode.read_text(encoding="utf-8")
     data = json.loads(original)
-    agents = data.setdefault("agent", {})
+    # OpenCode v2 stores profiles under "agents"; keep syncing legacy v1 files under "agent".
+    agents_key = "agent" if ("agent" in data and "agents" not in data) else "agents"
+    agents = data.setdefault(agents_key, {})
     changes: list[str] = []
     template_agents = _template_agents()
     for key, profile in PROFILES.items():
@@ -252,29 +263,29 @@ def _template_agents() -> dict[str, Any]:
     for path in candidates:
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8"))
-            agents = data.get("agent", {})
+            agents = data.get("agents") or data.get("agent") or {}
             if isinstance(agents, dict) and agents:
                 return agents
     return {
         "factory-planner": {
             "description": PROFILE_DESCRIPTIONS["factory-planner"],
             "mode": "primary",
-            "prompt": "You plan work for this repository. Follow the discover-opportunities skill.",
+            "system": "You plan work for this repository. Follow the discover-opportunities skill.",
         },
         "factory-coder": {
             "description": PROFILE_DESCRIPTIONS["factory-coder"],
             "mode": "primary",
-            "prompt": "You implement one approved Kanvas task. Follow the execute-contract skill.",
+            "system": "You implement one approved Kanvas task. Follow the execute-contract skill.",
         },
         "factory-coder-escalated": {
             "description": PROFILE_DESCRIPTIONS["factory-coder-escalated"],
             "mode": "primary",
-            "prompt": "You implement one approved Kanvas task after a failed attempt or on a higher tier.",
+            "system": "You implement one approved Kanvas task after a failed attempt or on a higher tier.",
         },
         "factory-reviewer": {
             "description": "Independent second opinion; cannot edit.",
             "mode": "subagent",
-            "permission": {"edit": "deny"},
+            "permissions": [{"action": "edit", "resource": "*", "effect": "deny"}],
         },
     }
 

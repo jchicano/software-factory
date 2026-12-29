@@ -1,15 +1,17 @@
 # OpenCode, RTK, and Open Code Review
 
-The `templates/opencode/opencode.json` template uses the OpenCode 1.x format (`permission`, `bash`, `agent`), checked against the v1.19.6 documentation. OpenCode 2 renames fields (`permissions` as a list of rules, `shell`, `subagent`); if you upgrade, migrate the template.
+The `templates/opencode/opencode.json` template uses the **OpenCode v2** format (`permissions` as an ordered array of `{action, resource, effect}` rules, `shell`, `subagent`, `agents`, `system`, `update: "disable"`), verified against the official schema (`https://opencode.ai/v2/config.json`) and OpenCode v2 documentation (`https://opencode.ai/v2/docs/permissions`, `https://opencode.ai/v2/docs/agents`). Both Orca and T3 Code use this same v2 template.
+
+Do not mix OpenCode 1.x and 2.x on the same machine: OpenCode 2 converts its shared database on first run. `.factory/run doctor` compares the installed `opencode --version` with `opencode.json` and warns on a format/version mismatch (skipping the version check when `opencode` is not installed).
 
 ## Permissions
 Rules are matched by pattern and **the last matching rule wins**, so the catch-all comes first.
 
 - `edit`: allowed except for `.github/`, `.factory/`, `.agents/skills/`, `factory.policy.json`, `opencode.json`, `kanvas.json`, and `.env`.
-- `bash`: allowed by default (the catch-all is `allow`), with explicit denies below. Allowed: read-only commands, `make`, Python, tests, `rtk`, `ocr`, `.factory/run`, the Kanvas CLI, local git, `git push` only to `factory/*` branches, and `gh pr create/view/checks/diff`. Denied: force-pushes, pushes to `main`/`master` (so the template works whichever is the default branch), `git reset --hard`, `git clean`, `--no-verify`, `git config`, `gh pr merge`, `gh secret`, `gh auth`, `gh api`, `gh repo`, `rm -rf`, `sudo`, `npm publish`, and `curl | sh`.
+- `shell`: allowed by default (the catch-all is `allow`), with explicit denies below. Allowed: read-only commands, `make`, Python, tests, `rtk`, `ocr`, `.factory/run`, the Kanvas CLI, local git, `git push` only to `factory/*` branches, and `gh pr create/view/checks/diff`. Denied: force-pushes, pushes to `main`/`master` (so the template works whichever is the default branch), `git reset --hard`, `git clean`, `--no-verify`, `git config`, `gh pr merge`, `gh secret`, `gh auth`, `gh api`, `gh repo`, `rm -rf`, `sudo`, `npm publish`, and `curl | sh`.
 - `webfetch` and `websearch`: allowed.
 - `external_directory`: denied (each agent stays inside its worktree).
-- `doom_loop`: denied (the same call three times in a row stops the loop).
+- Loop protection: `doom_loop` is not a v2 Core permission action; runaway retries are stopped by the factory's own deterministic stall detection and attempt budget (`factory/attempts.py`), and you can also set `steps` on an agent profile.
 - `question`: denied, so unattended agents cannot block on interactive questions; they ask the human on the Kanvas board and stop.
 - `factory-reviewer` subagent: cannot edit; can inspect the diff with `git diff/log/show`, `rg`, `ocr`, `rtk`, and run read-only verification commands (tests, typecheck, lint, build). It never asks interactive questions: unverifiable evidence is a FAIL.
 
@@ -64,7 +66,7 @@ Then copy the models into the OpenCode agent profiles, which keeps permissions a
 .factory/run model_routing sync-opencode --check
 ```
 
-`bootstrap --update` runs the same sync. The profiles are `factory-planner`, `factory-coder`, and `factory-coder-escalated` (primary agents) and `factory-reviewer` (subagent, which cannot edit). They keep the global permissions, including `bash: allow` with explicit denies.
+`bootstrap --update` runs the same sync. The profiles are `factory-planner`, `factory-coder`, and `factory-coder-escalated` (primary agents) and `factory-reviewer` (subagent, which cannot edit). They keep the global permissions, including `shell` `*` `allow` with explicit denies. `model_routing sync-opencode` writes under `agents` on v2 files and still supports legacy v1 files that only define `agent`.
 
 `.factory/run model_routing select --role coder --task QA-02` prints the model, the profile, and the reason, for example `role=coder tier=tier-1-auto attempt=2 -> escalated: 1 prior failed attempt`. Add `--format json` for scripts. The agent records the model with `attempts start <ID> --model <model>`, and `run.json` and `SUMMARY.md` of the attempt show it. `doctor` lists the configured models and warns when `opencode.json` is out of sync.
 

@@ -197,16 +197,16 @@ def test_sync_writes_models_and_keeps_permissions(project: Path, capsys: pytest.
     assert mr.main([*board(project), "sync-opencode", "--check"]) == 1
     assert mr.main([*board(project), "sync-opencode"]) == 0
     after = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
-    assert after["permission"] == before["permission"]
-    assert after["permission"]["bash"]["*"] == "allow"
-    models = {name: agent.get("model") for name, agent in after["agent"].items()}
+    assert after["permissions"] == before["permissions"]
+    assert {"action": "shell", "resource": "*", "effect": "allow"} in after["permissions"]
+    models = {name: agent.get("model") for name, agent in after["agents"].items()}
     assert models == {
         "factory-reviewer": "e/f",
         "factory-planner": "zai/glm",
         "factory-coder": "a/b",
         "factory-coder-escalated": "c/d",
     }
-    assert after["agent"]["factory-reviewer"]["permission"] == before["agent"]["factory-reviewer"]["permission"]
+    assert after["agents"]["factory-reviewer"]["permissions"] == before["agents"]["factory-reviewer"]["permissions"]
     assert mr.main([*board(project), "sync-opencode", "--check"]) == 0
     capsys.readouterr()
     mr.main([*board(project), "sync-opencode"])
@@ -216,12 +216,12 @@ def test_sync_writes_models_and_keeps_permissions(project: Path, capsys: pytest.
     set_models(project, {"coder": "a/b"})
     mr.main([*board(project), "sync-opencode"])
     after = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
-    assert "model" not in after["agent"]["factory-planner"]
+    assert "model" not in after["agents"]["factory-planner"]
 
 
 def test_sync_creates_missing_profiles_and_reports_missing_file(project: Path) -> None:
     data = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
-    data["agent"] = {}
+    data["agents"] = {}
     (project / "opencode.json").write_text(json.dumps(data), encoding="utf-8")
     _, changes = mr.sync_opencode(project, project / "opencode.json", None, check=True)
     assert sum(c.startswith("add agent") for c in changes) == 4
@@ -237,11 +237,48 @@ def test_builtin_profiles_when_no_template(monkeypatch: pytest.MonkeyPatch) -> N
     assert set(agents) == set(mr.PROFILES.values())
 
 
-def test_template_defines_profiles_and_allows_bash() -> None:
+def test_template_defines_profiles_and_allows_shell_in_v2_format() -> None:
     data = json.loads((ROOT / "templates/opencode/opencode.json").read_text(encoding="utf-8"))
-    assert set(mr.PROFILES.values()) <= set(data["agent"])
-    assert data["permission"]["bash"]["*"] == "allow"
-    assert data["agent"]["factory-reviewer"]["permission"]["edit"] == "deny"
+    assert mr.opencode_config_format(data) == "v2"
+    assert data["update"] == "disable"
+    assert "permission" not in data and "agent" not in data and "autoupdate" not in data
+    assert set(mr.PROFILES.values()) <= set(data["agents"])
+    assert {"action": "shell", "resource": "*", "effect": "allow"} in data["permissions"]
+    assert {"action": "shell", "resource": "git push * master*", "effect": "deny"} in data["permissions"]
+    assert {"action": "edit", "resource": "*", "effect": "deny"} in data["agents"]["factory-reviewer"]["permissions"]
+
+
+def test_sync_opencode_supports_legacy_v1_files(project: Path) -> None:
+    legacy = {"permission": {"bash": {"*": "allow"}}, "agent": {}}
+    (project / "opencode.json").write_text(json.dumps(legacy), encoding="utf-8")
+    assert mr.opencode_config_format(legacy) == "v1"
+    set_models(project, {"coder": "a/b"})
+    assert mr.main([*board(project), "sync-opencode"]) == 0
+    after = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
+    assert after["agent"]["factory-coder"]["model"] == "a/b"
+    assert "agents" not in after
+
+
+def test_doctor_checks_opencode_version_against_config_format(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from factory import doctor
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/opencode" if name == "opencode" else None)
+    monkeypatch.setattr(doctor, "_opencode_version", lambda _bin: "2.3.1")
+    chk = doctor._check_opencode(project)
+    assert chk.status == "ok" and "2.3.1" in chk.detail and "v2" in chk.detail
+
+    monkeypatch.setattr(doctor, "_opencode_version", lambda _bin: "1.19.6")
+    chk = doctor._check_opencode(project)
+    assert chk.status == "warn" and "does not match" in chk.detail
+
+    (project / "opencode.json").write_text(json.dumps({"permission": {}, "agent": {}}), encoding="utf-8")
+    monkeypatch.setattr(doctor, "_opencode_version", lambda _bin: "2.0.18")
+    chk = doctor._check_opencode(project)
+    assert chk.status == "warn" and "v1" in chk.detail
+
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+    chk = doctor._check_opencode(project)
+    assert chk.status == "ok" and "not installed" in chk.detail
 
 
 # --- evidence and doctor -------------------------------------------------------
@@ -282,4 +319,4 @@ def test_bootstrap_update_syncs_profiles(tmp_path: Path) -> None:
     set_models(project, {"coder": "a/b"})
     bootstrap.main([str(project), "--update"])
     data = json.loads((project / "opencode.json").read_text(encoding="utf-8"))
-    assert data["agent"]["factory-coder"]["model"] == "a/b"
+    assert data["agents"]["factory-coder"]["model"] == "a/b"

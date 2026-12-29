@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
+import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -111,9 +113,50 @@ def run_checks(root: Path, board: Path | None) -> list[Check]:
     except Exception as e:
         checks.append(Check("models", "fail", f"invalid models configuration: {e}"))
 
+    checks.append(_check_opencode(root))
+
     gh = shutil.which("gh")
     checks.append(Check("gh", "ok" if gh else "warn", gh or "not installed: PR lookups use the GitHub API token"))
     return checks
+
+
+def _opencode_version(binary: str) -> str | None:
+    try:
+        completed = subprocess.run([binary, "--version"], capture_output=True, text=True, check=False, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    output = (completed.stdout + " " + completed.stderr).strip()
+    match = re.search(r"(\d+\.\d+(?:\.\d+)?)", output)
+    return match.group(1) if match else None
+
+
+def _check_opencode(root: Path) -> Check:
+    opencode_file = root / "opencode.json"
+    if not opencode_file.is_file():
+        return Check("opencode", "warn", "no opencode.json found")
+    try:
+        from factory.model_routing import opencode_config_format
+
+        fmt = opencode_config_format(json.loads(opencode_file.read_text(encoding="utf-8")))
+    except Exception as e:
+        return Check("opencode", "fail", f"invalid opencode.json: {e}")
+
+    binary = shutil.which("opencode")
+    if not binary:
+        return Check("opencode", "ok", f"opencode.json is {fmt}; opencode CLI not installed")
+    ver = _opencode_version(binary)
+    if not ver:
+        return Check("opencode", "warn", f"opencode.json is {fmt}; could not read opencode --version")
+    major = int(ver.split(".", 1)[0])
+    expected = "v2" if major >= 2 else "v1"
+    if fmt == expected:
+        return Check("opencode", "ok", f"CLI {ver} matches opencode.json ({fmt})")
+    return Check(
+        "opencode",
+        "warn",
+        f"CLI {ver} does not match opencode.json ({fmt}); upgrade OpenCode or migrate opencode.json "
+        "(do not mix 1.x and 2.x)",
+    )
 
 
 VENDORED_MODULES = (
