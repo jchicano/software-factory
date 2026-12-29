@@ -84,7 +84,7 @@ jobs:
         id: gate
         run: |
           set -o pipefail
-          .factory/run risk_gate --base "$BASE_SHA" --head factory-pr-head --github-output "$GITHUB_OUTPUT" | tee "$RUNNER_TEMP/verdict.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m factory.risk_gate --base "$BASE_SHA" --head factory-pr-head --github-output "$GITHUB_OUTPUT" | tee "$RUNNER_TEMP/verdict.txt" | tee -a "$GITHUB_STEP_SUMMARY"
       # Uses the REST API directly: it works on a brand-new repository where the factory labels
       # do not exist yet, and it does not depend on gh pr edit.
       - name: Risk label
@@ -200,7 +200,7 @@ jobs:
           npm install -g @alibaba-group/open-code-review
           ocr review --from "$BASE_SHA" --to HEAD --format sarif --audience agent > ../ocr.sarif
       - name: Verdict (high/critical findings block)
-        run: base/.factory/run ocr_gate ocr.sarif --block-on high | tee -a "$GITHUB_STEP_SUMMARY"
+        run: PYTHONPATH=base python -m factory.ocr_gate ocr.sarif --block-on high | tee -a "$GITHUB_STEP_SUMMARY"
       # The direct-merge fallback reads this status later to know that OCR passed for this exact commit.
       - name: Record the second opinion for this commit
         run: gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success -f context=factory/second-opinion -f description="Open Code Review passed for PR $PR" >/dev/null
@@ -215,7 +215,7 @@ jobs:
           if [ "$ci" != "success" ]; then echo "factory-ci is '$ci' for $head: the direct-merge job will merge when it succeeds."; exit 0; fi
           git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
             -C base fetch --no-tags origin "pull/$PR/head:factory-pr-head"
-          tier=$(cd base && .factory/run risk_gate --base "$BASE_SHA" --head factory-pr-head --format json | python -c 'import json, sys; print(json.load(sys.stdin)["tier"])')
+          tier=$(cd base && python -m factory.risk_gate --base "$BASE_SHA" --head factory-pr-head --format json | python -c 'import json, sys; print(json.load(sys.stdin)["tier"])')
           if [ "$tier" != "tier-2-review" ]; then echo "Re-classified as $tier, not merging here."; exit 0; fi
           gh pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$head" --delete-branch
       # A merge made with GITHUB_TOKEN does not trigger sync-kanvas, so sync the board here.
@@ -311,7 +311,7 @@ jobs:
             base_sha=$(gh api "repos/$REPO/pulls/$pr" --jq '.base.sha')
             git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
               fetch --no-tags origin "$base_sha"
-            tier=$(.factory/run risk_gate --base "$base_sha" --head factory-pr-head --format json | python -c 'import json, sys; print(json.load(sys.stdin)["tier"])')
+            tier=$(python -m factory.risk_gate --base "$base_sha" --head factory-pr-head --format json | python -c 'import json, sys; print(json.load(sys.stdin)["tier"])')
             echo "PR #$pr: $tier (base branch policy)"
 
             case "$tier" in
