@@ -1,10 +1,13 @@
 #!/bin/sh
-# Watch the live Kanvas board and start the execution automation as soon as the human acts:
-# approves a proposal, turns YOLO on, sends a task back, or leaves a note on a task.
+# Watch the live Kanvas board and start the right automation as soon as the human acts:
+# approvals, YOLO, returned tasks, and notes on approved tasks run the execution automation;
+# comments on proposals run the discovery (planner) automation.
 #
-# Usage: templates/orca/factory-watcher.sh <project-dir> <execution-automation-id> [interval-seconds]
+# Usage: templates/orca/factory-watcher.sh <project-dir> <execution-automation-id> [interval-seconds|once]
 #   project-dir: the main checkout, where the live kanvas.json is
 #   interval:    seconds between checks (default 5); use "once" for a single check from cron
+#   FACTORY_ORCA_PLAN_AUTOMATION: discovery automation id for comments on proposals (optional;
+#                                 without it proposal comments cannot be handled automatically)
 #
 # The watcher keeps its state in <project-dir>/.factory/state/watcher.json, so a restart never
 # fires twice for the same change. Set DRY_RUN=1 to see what it would trigger.
@@ -24,9 +27,17 @@ TRIGGER="$ORCA automations run $AUTOMATION"
 DRY=""
 if [ "${DRY_RUN:-}" = "1" ]; then DRY="--dry-run"; fi
 
-if [ "$INTERVAL" = "once" ]; then
+run_watcher() {
+  if [ -n "${FACTORY_ORCA_PLAN_AUTOMATION:-}" ]; then
+    # shellcheck disable=SC2086
+    exec .factory/run watcher "$@" --board "$PROJECT/kanvas.json" --trigger "$TRIGGER" \
+      --plan-automation "$FACTORY_ORCA_PLAN_AUTOMATION" $DRY
+  fi
   # shellcheck disable=SC2086
-  exec .factory/run watcher --once --board "$PROJECT/kanvas.json" --trigger "$TRIGGER" $DRY
+  exec .factory/run watcher "$@" --board "$PROJECT/kanvas.json" --trigger "$TRIGGER" $DRY
+}
+
+if [ "$INTERVAL" = "once" ]; then
+  run_watcher --once
 fi
-# shellcheck disable=SC2086
-exec .factory/run watcher --interval "$INTERVAL" --board "$PROJECT/kanvas.json" --trigger "$TRIGGER" $DRY
+run_watcher --interval "$INTERVAL"

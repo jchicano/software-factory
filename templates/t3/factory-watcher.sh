@@ -1,6 +1,7 @@
 #!/bin/sh
-# Watch the live Kanvas board and start a T3 Code execution thread as soon as the human acts:
-# approves a proposal, turns YOLO on, sends a task back, or leaves a note on a task.
+# Watch the live Kanvas board and start the right T3 Code thread as soon as the human acts:
+# approvals, YOLO, returned tasks, and notes on approved tasks start an execution thread;
+# notes on proposed tasks start a discovery (planner) thread.
 #
 # Usage: templates/t3/factory-watcher.sh <project-dir> [interval-seconds|once]
 #   project-dir: the main checkout, where the live kanvas.json is

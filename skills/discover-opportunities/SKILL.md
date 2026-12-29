@@ -19,7 +19,23 @@ When the session runs through OpenCode, it should use the `factory-planner` agen
 .factory/run kanvas_sync validate
 python .agents/skills/kanvas/kanvas.py status
 ```
-Do not propose anything already on the board (in any state) or anything a human rejected in the task notes.
+Do not propose anything already on the board (in any state) or anything a human rejected in the task notes. Answer unread human comments on proposals first (section 1a), before proposing new work.
+
+## 1a. Answer unread comments on proposals
+The human comments on proposals before approving them. List those comments:
+```bash
+.factory/run kanvas_sync proposal-feedback
+```
+For every proposed task listed there, read the task, its contract, and the code it references, then
+answer the human:
+- A **question**: reply on the board with `python .agents/skills/kanvas/kanvas.py --as opencode-discover note <ID> --stdin` and the answer and its evidence.
+- A **requested change**: revise the proposal's description and contract while keeping the human's
+  text (`kanvas.py edit <ID> --desc ... -m "Updated proposal from human feedback"`), or explain why
+  the current contract already satisfies it.
+- If the comment makes the proposal pointless, explain that on the board and ask the human whether
+  to withdraw it. Never approve, start, edit code for, or silently drop a proposal.
+After replying or editing, acknowledge the comments: `.factory/run kanvas_sync ack <ID>` (a new
+agent note also marks earlier human notes as answered).
 
 ## 1b. Give a contract to proposals the human created
 A task created from the board panel has no `factory-contract` block, and the factory cannot run it.

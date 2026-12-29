@@ -35,7 +35,7 @@ flowchart LR
 4. **Verify**: unfiltered `make check` (`rtk bypass`), `risk_gate`, a second opinion from `ocr`, and a PR with evidence.
 5. **Merge**: `factory-gate` labels the PR and enables auto-merge for tier-1 and tier-2 (if OCR finds nothing serious). Tier-3 waits for your sign-off.
 6. **Close the loop**: when a `factory/<TASK-ID>` PR is merged, the gate marks the task done in `kanvas.json` with a `[skip ci]` commit, so the board always matches what shipped. `.factory/run needs_you` tells you, in one digest, everything that is waiting on you.
-7. **Stops come back to the panel**: a stall, an exhausted budget, a blocked task, a failed criterion review, a crash that left a delivery half done, or a test-integrity rejection is posted on the task as a Kanvas question, with a short reason and the evidence path. The digest lists it. Your reply on the board unblocks the task, and the watcher starts the execution automation. Details are in `docs/loop.md`.
+7. **Stops come back to the panel**: a stall, an exhausted budget, a blocked task, a failed criterion review, a crash that left a delivery half done, or a test-integrity rejection is posted on the task as a Kanvas question, with a short reason and the evidence path. The digest lists it. Your reply on the board unblocks the task, and the watcher starts the execution automation. A comment on a proposal starts the planner to answer or revise it before you approve. Details are in `docs/loop.md`.
 
 Every correction you give an agent should end up as a deterministic check (a test, a `factory.policy.json` rule, or an architecture rule), not as another line of prose.
 
@@ -91,7 +91,7 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 
 1. **Install.** `python -m factory.bootstrap ../my-project --name "My project" --kanvas`. The project gets the engine under `.factory/`, the skills, `factory.policy.json`, the Kanvas board, and the `factory-*` workflows.
 2. **Choose models.** Optionally add a `models` section to `factory.policy.json` (planner, coder, escalated coder, reviewer), then run `.factory/run model_routing validate` and `.factory/run model_routing sync-opencode`. `bootstrap --update` runs the same sync on an existing `opencode.json`. See [docs/opencode-setup.md](docs/opencode-setup.md).
-3. **Automate (choose Orca or T3 Code).** For Orca, create the automations with `templates/orca/factory-automations.sh` and run `templates/orca/factory-watcher.sh` ([templates/orca/README.md](templates/orca/README.md)). For T3 Code, use `templates/t3/factory-t3-run.sh`, `templates/t3/factory-watcher.sh`, and optional `templates/t3/t3.json` ([templates/t3/README.md](templates/t3/README.md)). Either way, an approval, a comment, or a task sent back starts work without waiting for the hourly run.
+3. **Automate (choose Orca or T3 Code).** For Orca, create the automations with `templates/orca/factory-automations.sh` and run `templates/orca/factory-watcher.sh` ([templates/orca/README.md](templates/orca/README.md)). For T3 Code, use `templates/t3/factory-t3-run.sh`, `templates/t3/factory-watcher.sh`, and optional `templates/t3/t3.json` ([templates/t3/README.md](templates/t3/README.md)). Either way, an approval, a comment on approved work, or a task sent back starts work without waiting for the hourly run, and a comment on a proposal starts the planner to answer it.
 4. **Check readiness.** `.factory/run doctor` reports the engine, the board, the lessons file, the workflows, and the tasks the loop stopped. `needs_you` adds a `Doctor:` note when the engine, the board, or the lessons file is broken.
 
 ## Continuous integration
@@ -131,7 +131,7 @@ factory/                 engine (Python 3.10+, standard library only)
   judge_check.py         tests a PR touches must be able to fail, and must not be weakened
   doctor.py              readiness report for the panel
   feedback.py            tasks ready to start or resume after your reply, with your unread notes
-  watcher.py             starts the execution automation when you act on the board
+  watcher.py             starts the execution automation (or the planner for comments on proposals) when you act on the board
   model_routing.py       chooses the model and OpenCode profile for each role, and escalates the coder
   architecture.py        layers and forbidden imports as a CI check
   ocr_gate.py            Open Code Review verdict (SARIF) for tier-2

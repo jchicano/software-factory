@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- macOS launchd agent: checks the Kanvas board every 10 seconds.
-     Replace PROJECT, AUTOMATION_ID, and ORCA_BIN, then:
+     Replace PROJECT, AUTOMATION_ID, PLAN_AUTOMATION_ID, and ORCA_BIN, then:
        cp templates/orca/com.factory.watcher.plist ~/Library/LaunchAgents/
        launchctl load ~/Library/LaunchAgents/com.factory.watcher.plist
      A StartInterval job runs the watcher once repeatedly; the state file prevents repeats. -->
@@ -20,6 +20,10 @@
     <string>PROJECT/kanvas.json</string>
     <string>--trigger</string>
     <string>ORCA_BIN automations run AUTOMATION_ID</string>
+    <string>--plan-trigger</string>
+    <string>ORCA_BIN automations run {automation}</string>
+    <string>--plan-automation</string>
+    <string>PLAN_AUTOMATION_ID</string>
   </array>
   <key>StartInterval</key>
   <integer>10</integer>

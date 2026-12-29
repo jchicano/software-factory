@@ -1,7 +1,7 @@
 """Needs you: one digest of everything waiting on a human decision.
 
 From the Kanvas board (`kanvas.json`):
-- proposals waiting for approval (`proposed`),
+- proposals waiting for approval (`proposed`), including any unread comments for the planner,
 - finished work waiting for review (`review`),
 - work in progress with no update for `--stale-days` (default 3),
 - tasks whose agent is waiting for your answer (a Kanvas question),
@@ -103,7 +103,19 @@ def _age(since: datetime | None, now: datetime) -> int | None:
     return None if since is None else max(0, (now - since) // timedelta(days=1))
 
 
-def board_items(board: dict[str, Any], now: datetime, stale_days: int) -> list[Item]:
+def proposal_comment_note(root: Path, task: dict[str, Any]) -> str:
+    from factory.feedback import pending_notes
+
+    notes = pending_notes(root, task)
+    if not notes:
+        return ""
+    quote = " ".join(str(notes[-1].get("text", "")).split())
+    if len(quote) > 160:
+        quote = quote[:157] + "..."
+    return f'; {len(notes)} unread comment(s) for the planner: "{quote}"'
+
+
+def board_items(board: dict[str, Any], now: datetime, stale_days: int, root: Path | None = None) -> list[Item]:
     items: list[Item] = []
     for task in board["tasks"]:
         state = task.get("state")
@@ -115,6 +127,8 @@ def board_items(board: dict[str, Any], now: datetime, stale_days: int) -> list[I
             why = "proposal waiting for your approval"
             if problem:
                 why += f" ({problem}: the planner can add or fix it)"
+            if root is not None:
+                why += proposal_comment_note(root, task)
             items.append(Item("approve", task["id"], title, why, age, stale))
         elif state == "todo" and problem:
             items.append(
@@ -372,8 +386,8 @@ def build(board_path: Path | None, prs: list[dict[str, Any]] | None, now: dateti
         digest.notes.append("Kanvas: no kanvas.json found, so the board was not checked.")
     else:
         board = load_board(board_path)
-        digest.items += board_items(board, now, stale_days)
         root = board_path.parent
+        digest.items += board_items(board, now, stale_days, root)
         digest.items += resume_items(root, board_path, board)
         answered = {i.ref for i in digest.items if i.kind == "resume"}
         asked = {i.ref for i in digest.items if i.kind == "question"}

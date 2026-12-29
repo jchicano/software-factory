@@ -113,16 +113,22 @@ to the digest.
 
 ## Reacting to the board
 `watcher` watches `kanvas.json` and starts the execution automation when you approve a task,
-turn YOLO on, send a task back, or leave a note, instead of waiting for the hourly run. See `templates/orca/README.md` (Orca) or `templates/t3/README.md` (T3 Code, `--ade t3`) for setup.
+turn YOLO on, send a task back, or leave a note on an approved task, instead of waiting for the
+hourly run. A comment on a task that is still `proposed` is not executable work: it starts the
+planner (`discover` in T3 Code, the discovery automation in Orca), which answers or revises the
+proposal with the `discover-opportunities` skill before you approve it. See
+`templates/orca/README.md` (Orca) or `templates/t3/README.md` (T3 Code, `--ade t3`) for setup.
 
 `kanvas_sync actionable` tells the agent what to do next: tasks ready to start, and tasks ready
-to resume because you replied, with your unread notes. A reply on a stopped task (STALL, BUDGET,
+to resume because you replied, with your unread notes. `kanvas_sync proposal-feedback` lists
+proposals with unread human comments for the planner. A reply on a stopped task (STALL, BUDGET,
 BLOCKED) unblocks it: the stop is cleared, the budget and attempt window start again, and the
 next failure is not compared with the one before your reply. Every earlier attempt stays in
 `.factory/runs/`, and the unblock is recorded in the attempt state. The same reply turns the
 digest entry from "waiting for your answer" into "Answered by you, waiting for the agent to
 resume". Once the agent acknowledges the notes (`kanvas_sync ack <ID>`) or writes a note of its
-own, the task leaves that list.
+own, the task leaves that list. The digest also shows unread comments on proposals next to the
+proposal waiting for approval, so an unanswered comment is visible even if the watcher is off.
 
 ## Models and escalation
 Each attempt can use a different coding model, chosen by `model_routing select --role coder --task <ID>` from `factory.policy.json`: the default coder on the first attempt of a tier-1 task, and the escalated coder on tier-2 or tier-3 tasks or after a failed attempt, before the loop gives up with STALL or BUDGET. Planning uses the planner model and the review uses the reviewer model. The model of each attempt is recorded in its evidence. Configuration: `docs/opencode-setup.md`.

@@ -24,6 +24,7 @@ templates/t3/factory-t3-run.sh "$PWD" digest           # runs needs_you; opens a
 DRY_RUN=1 templates/t3/factory-t3-run.sh "$PWD" execute
 ```
 
+- `discover` first runs `kanvas_sync proposal-feedback` and answers or revises every proposed task with unread human comments, then proposes new tasks as usual.
 - `execute` and `discover` pass `--worktree <base-branch>` (defaults to the current HEAD branch or `master`). T3 Code creates its worktree on a `t3/...` branch; the `execute-contract` skill creates and pushes `factory/<TASK-ID>` itself.
 - `digest` is read-only and passes `--local`, so it does not create a worktree.
 - `KANVAS_BOARD` is passed inside the prompt pointing at `$PWD/kanvas.json` in the main checkout, so every worktree writes to the same live board.
@@ -31,7 +32,7 @@ DRY_RUN=1 templates/t3/factory-t3-run.sh "$PWD" execute
 
 ## Reacting to the board (watcher)
 
-Run the watcher next to the main checkout so approvals, YOLO changes, comments, and tasks returned from review start a T3 Code execution thread immediately:
+Run the watcher next to the main checkout so approvals, YOLO changes, comments on approved work, and tasks returned from review start a T3 Code execution thread immediately, and comments on a `proposed` task start a discovery (planner) thread instead (the planner answers or revises the proposal before you approve it):
 
 ```sh
 templates/t3/factory-watcher.sh "$PWD"        # foreground, checks every 5 s
@@ -44,6 +45,8 @@ Or call the engine directly with `--ade t3` (or `FACTORY_ADE=t3`):
 ```sh
 .factory/run watcher --once --ade t3 --board "$PWD/kanvas.json" --runner "<path-to-software-factory>/templates/t3/factory-t3-run.sh"
 ```
+
+The `--ade t3` preset runs `discover` for unread comments on proposals and `execute` for approved work. If both change in the same board update, it starts both threads.
 
 To keep it running at login, use `templates/t3/com.factory.t3-watcher.plist` (macOS launchd, every 10 seconds) or `templates/t3/factory-t3-watcher.service` (Linux systemd user service). Replace `PROJECT` and `FACTORY_DIR` first, and ask before installing login services.
 

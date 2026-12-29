@@ -6,7 +6,9 @@ two questions for the agent and for the watcher:
 - which tasks are ready to start (approved, dependencies done), as `kanvas_sync ready`;
 - which tasks are ready to resume because the human replied: a new human note on a task in
   progress, in review, or stopped by the loop (STALL, BUDGET, BLOCKED), or a task the human sent
-  back from review to todo.
+  back from review to todo;
+- which proposals have unread human comments, so the planner can answer or revise them before
+  approval (`kanvas_sync proposal-feedback`).
 
 Kanvas 0.5 stores every note as `{"at", "by", "text"}`. Notes written in the board or the app
 carry `"by": "human"`; notes written by agents carry the agent's name (`opencode`,
@@ -14,6 +16,8 @@ carry `"by": "human"`; notes written by agents carry the agent's name (`opencode
 
     .factory/run kanvas_sync actionable          # tasks to start or resume, with the unread notes
     .factory/run kanvas_sync actionable --json
+    .factory/run kanvas_sync proposal-feedback  # proposals with unread human comments
+    .factory/run kanvas_sync proposal-feedback --json
     .factory/run kanvas_sync feedback QA-02      # the unread human notes of one task
     .factory/run kanvas_sync ack QA-02           # the agent has read them (usually automatic)
 """
@@ -178,6 +182,40 @@ def actionable(root: Path, board: Path) -> dict[str, list[dict[str, Any]]]:
     return {"start": start, "resume": resume}
 
 
+def proposal_feedback(root: Path, board: Path) -> list[dict[str, Any]]:
+    """Proposed tasks with unread human comments, for the planner to answer or revise."""
+    data = load_board(board)
+    out: list[dict[str, Any]] = []
+    for task in data["tasks"]:
+        if str(task.get("state", "")) != "proposed":
+            continue
+        notes = pending_notes(root, task)
+        if not notes:
+            continue
+        out.append(
+            {
+                "id": task["id"],
+                "title": task.get("title", ""),
+                "state": "proposed",
+                "has_contract": has_contract(task),
+                "notes": [{"at": n.get("at"), "text": str(n.get("text", ""))} for n in notes],
+            }
+        )
+    return out
+
+
+def render_proposals(items: list[dict[str, Any]]) -> str:
+    if not items:
+        return "No proposals with unread human comments.\n"
+    lines = ["Proposals with unread human comments:"]
+    for item in items:
+        lines.append(f"  {item['id']}  [{item['state']}]  {item['title']}")
+        for note in item["notes"]:
+            text = str(note["text"]).strip().replace("\n", "\n      ")
+            lines.append(f"    human ({note['at']}): {text}")
+    return "\n".join(lines) + "\n"
+
+
 def render(result: dict[str, list[dict[str, Any]]]) -> str:
     lines: list[str] = []
     if result["resume"]:
@@ -214,7 +252,7 @@ def task_feedback(root: Path, board: Path, task_id: str) -> dict[str, Any]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="factory.feedback", description="tasks ready to start or resume")
     parser.add_argument("--board", type=Path)
-    parser.add_argument("cmd", choices=("actionable", "runnable", "feedback", "ack"))
+    parser.add_argument("cmd", choices=("actionable", "runnable", "feedback", "ack", "proposal-feedback"))
     parser.add_argument("id", nargs="?")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -248,6 +286,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
             print("Nothing to run: no actionable task and no contractable task.")
             return 1
+        if args.cmd == "proposal-feedback":
+            proposals = proposal_feedback(root, board)
+            if args.json:
+                print(json.dumps(proposals, indent=2, ensure_ascii=False))
+            else:
+                sys.stdout.write(render_proposals(proposals))
+            return 0
         if not args.id:
             parser.error(f"{args.cmd} needs a task id")
         task_id = check_task_id(args.id)

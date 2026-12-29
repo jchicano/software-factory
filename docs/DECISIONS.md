@@ -143,3 +143,8 @@ current design; decisions 17 onward record what changed after that.
 - **Status:** current (2026-12-29)
 - **Decision:** support [T3 Code](https://t3.codes/) as an alternative ADE next to Orca under `templates/t3/`, with `watcher --ade t3` and an optional `t3.json` for project scripts. Migrate `templates/opencode/opencode.json`, `model_routing sync-opencode`, and `doctor` to the OpenCode v2 config schema (`permissions` rule array, `shell`, `agents`, `system`, `update: "disable"`) shared by both ADEs, while keeping `sync-opencode` compatible with legacy v1 files.
 - **Why:** the ADE is a trigger and worktree host, not an orchestrator (Decision 15). Keeping the engine ADE-agnostic lets projects run on Orca or T3 Code without duplicating skills or policy, and T3 Code's OpenCode provider requires OpenCode 2.0.18+.
+
+## 26. Comments on proposals go to the planner
+- **Status:** current (2026-12-29)
+- **Decision:** unread human notes on a task in `proposed` are planner work, not execution work. `kanvas_sync proposal-feedback` lists them, `discover-opportunities` answers or revises the proposal and acknowledges the notes, the watcher triggers the planner (`discover` in T3 Code, the discovery automation in Orca) instead of `execute`, and `needs_you` shows unread comments next to the proposal waiting for approval. Approving with an unanswered comment still starts `execute`, which reads the note as part of the contract.
+- **Why:** a comment on an unapproved proposal asks about the plan; running `execute` would bypass the human approval gate, while ignoring the comment leaves the human without an answer until the next scheduled discovery.

@@ -154,6 +154,30 @@ def test_contract_items_for_tasks_created_in_the_panel(tmp_path: Path) -> None:
     assert "invalid contract" in by_ref["QA-05"].why
 
 
+def test_digest_surfaces_unread_comments_on_proposals(tmp_path: Path) -> None:
+    question = "Should this fail when the real house model is used?"
+    path = board(
+        tmp_path,
+        [
+            t(
+                "QA-01",
+                "proposed",
+                notes=[{"at": "2026-12-24T10:00:00Z", "by": "human", "text": question}],
+            )
+        ],
+    )
+    [item] = ny.build(path, [], NOW_DT, 3).items
+    assert item.kind == "approve"
+    assert "1 unread comment(s) for the planner" in item.why
+    assert question in item.why
+    assert question in ny.render_markdown(ny.Digest(items=[item]), 3)
+    from factory.feedback import ack
+
+    ack(tmp_path, load_board(path)["tasks"][0])
+    [acked] = ny.build(path, [], NOW_DT, 3).items
+    assert "unread comment" not in acked.why
+
+
 def test_task_without_timestamps_is_listed_but_never_stale(tmp_path: Path) -> None:
     path = board(tmp_path, [{"id": "QA-01", "title": "x", "state": "proposed", "group": "QA", "deps": []}])
     [item] = ny.board_items(load_board(path), NOW_DT, 0)

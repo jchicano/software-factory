@@ -99,7 +99,7 @@ case "$MODE" in
     ;;
   discover)
     MODEL=$(select_model planner)
-    PROMPT="export KANVAS_BOARD=$BOARD. Planning model for this run: check .factory/run model_routing select --role planner (use the factory-planner profile when available). Follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code. This runs unattended: never use interactive question tools."
+    PROMPT="export KANVAS_BOARD=$BOARD. Planning model for this run: check .factory/run model_routing select --role planner (use the factory-planner profile when available). First run .factory/run kanvas_sync proposal-feedback: answer or revise every proposed task with unread human comments as section 1a of the discover-opportunities skill describes (do not approve or execute proposals), and acknowledge the notes you handled with .factory/run kanvas_sync ack <ID>. Then follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code. This runs unattended: never use interactive question tools."
     set -- "$T3" thread start "$PROJECT" "$PROMPT" --worktree "$BASE_BRANCH" --provider "$PROVIDER" --title "factory: discover opportunities"
     if [ -n "$MODEL" ]; then set -- "$@" --model "$MODEL"; fi
     if [ -n "$WAIT_FLAG" ]; then set -- "$@" "$WAIT_FLAG"; fi

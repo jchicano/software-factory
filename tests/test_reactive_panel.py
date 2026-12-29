@@ -140,6 +140,28 @@ def test_agent_notes_do_not_count_as_feedback(project: Path) -> None:
     assert actionable(project)["resume"] == []
 
 
+def test_proposal_feedback_lists_proposed_tasks_with_unread_notes(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert fb.proposal_feedback(project, board_file(project)) == []
+    kanvas(project, "note", "FT-01", "Should coupons be capped per order?")
+    items = fb.proposal_feedback(project, board_file(project))
+    assert [item["id"] for item in items] == ["FT-01"]
+    assert items[0]["has_contract"] is True
+    assert items[0]["notes"][0]["text"] == "Should coupons be capped per order?"
+    assert "FT-01" not in {t["id"] for t in actionable(project)["start"]}
+    board = ["--board", str(board_file(project))]
+    capsys.readouterr()
+    assert fb.main([*board, "proposal-feedback", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["id"] == "FT-01"
+    assert fb.main([*board, "proposal-feedback"]) == 0
+    assert "Proposals with unread human comments" in capsys.readouterr().out
+    kanvas(project, "note", "FT-01", "Yes, one per order", by="opencode-discover")
+    assert fb.proposal_feedback(project, board_file(project)) == []
+    assert fb.main([*board, "proposal-feedback"]) == 0
+    assert "No proposals with unread human comments." in capsys.readouterr().out
+
+
 def test_task_without_contract_is_not_actionable(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     edit_board(project, "QA-02", desc="an idea typed in the panel")
     kanvas(project, "note", "QA-02", "what about this?")
@@ -209,11 +231,14 @@ def test_kanvas_sync_exposes_actionable_feedback_and_ack(project: Path, capsys: 
 
     board = ["--board", str(board_file(project))]
     kanvas(project, "note", "QA-02", "hello")
+    kanvas(project, "note", "FT-01", "which tier?")
     capsys.readouterr()
     assert kanvas_sync.main([*board, "actionable", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["resume"][0]["id"] == "QA-02"
     assert kanvas_sync.main([*board, "feedback", "QA-02"]) == 0
     assert "hello" in capsys.readouterr().out
+    assert kanvas_sync.main([*board, "proposal-feedback", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["id"] == "FT-01"
     assert kanvas_sync.main([*board, "ack", "QA-02"]) == 0
     assert kanvas_sync.main([*board, "actionable"]) == 0
     assert "Ready to resume" not in capsys.readouterr().out
@@ -328,10 +353,77 @@ def test_agent_notes_never_trigger(project: Path) -> None:
     check(project, 100, trigger)
     kanvas(project, "start", "QA-02", "-m", "plan", by="opencode")
     kanvas(project, "note", "QA-02", "Question: which rounding?", by="factory")
+    kanvas(project, "note", "FT-01", "Question: why coupons?", by="factory-planner")
     for now in (110, 120):
         _, result = check(project, now, trigger)
         assert result["decision"] == "idle"
     assert trigger.calls == []
+
+
+def test_human_comment_on_proposal_triggers_the_planner_only(project: Path) -> None:
+    trigger = Trigger()
+    check(project, 100, trigger)
+    kanvas(project, "note", "FT-01", "Should this be tier 3?")
+    code, result = check(
+        project,
+        110,
+        trigger,
+        plan_trigger="orca automations run {automation}",
+        plan_automation="plan-1",
+    )
+    assert code == 0 and result["decision"] == "triggered"
+    assert result["events"] == ["FT-01: new human note on proposal"]
+    assert result["roles"] == ["plan"]
+    assert result["proposals"][0]["id"] == "FT-01"
+    assert trigger.calls == [["orca", "automations", "run", "plan-1"]]
+    _, result = check(project, 120, trigger, plan_trigger="orca automations run {automation}", plan_automation="plan-1")
+    assert result["decision"] == "idle"
+    assert len(trigger.calls) == 1
+
+
+def test_proposal_comment_and_approval_trigger_both_roles(project: Path) -> None:
+    trigger = Trigger()
+    check(project, 100, trigger)
+    kanvas(project, "note", "DB-01", "Why SQLite and not JSON?")
+    edit_board(project, "FT-01", state="todo")
+    code, result = check(
+        project,
+        110,
+        trigger,
+        plan_trigger="orca automations run {automation}",
+        plan_automation="plan-1",
+    )
+    assert code == 0 and result["decision"] == "triggered"
+    assert result["roles"] == ["execute", "plan"]
+    assert trigger.calls == [
+        ["orca", "automations", "run", "auto-1"],
+        ["orca", "automations", "run", "plan-1"],
+    ]
+
+
+def test_upgrade_triggers_planner_for_an_existing_proposal_comment(project: Path) -> None:
+    trigger = Trigger()
+    check(project, 100, trigger)
+    kanvas(project, "note", "FT-01", "Left before the watcher knew about proposals")
+    state_path = project / ".factory" / "state" / "watcher.json"
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state.pop("version", None)
+    state["pending"] = []
+    state["digest"] = watcher.board_digest(board_file(project))
+    state["tasks"]["FT-01"]["human_notes"] = 1
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    code, result = check(
+        project,
+        110,
+        trigger,
+        plan_trigger="orca automations run {automation}",
+        plan_automation="plan-1",
+    )
+    assert code == 0 and result["decision"] == "triggered"
+    assert result["events"] == ["FT-01: new human note on proposal"]
+    assert trigger.calls == [["orca", "automations", "run", "plan-1"]]
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert state["version"] == watcher.STATE_VERSION
 
 
 def test_human_note_on_doing_task_triggers_and_unblocks(project: Path) -> None:
@@ -460,6 +552,14 @@ def test_t3_trigger_command_and_ade_preset(project: Path, capsys: pytest.Capture
         runner=str(runner),
     )
     assert cmd == ["sh", str(runner), str(project), "execute"]
+    plan_cmd = watcher.trigger_command(
+        watcher.ADE_PLAN_TRIGGERS["t3"],
+        None,
+        project=project,
+        board=board_file(project),
+        runner=str(runner),
+    )
+    assert plan_cmd == ["sh", str(runner), str(project), "discover"]
 
     with pytest.raises(Exception, match="runner script"):
         watcher.trigger_command(watcher.ADE_TRIGGERS["t3"], None, project=project)
@@ -489,3 +589,34 @@ def test_t3_trigger_command_and_ade_preset(project: Path, capsys: pytest.Capture
     out = json.loads(capsys.readouterr().out)
     assert out["decision"] == "would-trigger"
     assert "custom-t3-run.sh" in out["command"] and "execute" in out["command"]
+
+
+def test_t3_proposal_comment_triggers_discover(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    runner = project / "custom-t3-run.sh"
+    runner.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    board = ["--board", str(board_file(project))]
+    assert watcher.main([*board, "--once", "--ade", "t3", "--runner", str(runner)]) == 0
+    kanvas(project, "note", "FT-01", "What about a fixed discount?")
+    capsys.readouterr()
+    assert (
+        watcher.main(
+            [
+                *board,
+                "--once",
+                "--ade",
+                "t3",
+                "--runner",
+                str(runner),
+                "--dry-run",
+                "--debounce",
+                "0",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["decision"] == "would-trigger"
+    assert out["roles"] == ["plan"]
+    assert "custom-t3-run.sh" in out["command"] and "discover" in out["command"]

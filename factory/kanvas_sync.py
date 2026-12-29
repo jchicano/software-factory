@@ -489,6 +489,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     n.add_argument("text")
     a = sub.add_parser("actionable", help="tasks ready to start, or to resume because the human replied")
     a.add_argument("--json", action="store_true")
+    pf = sub.add_parser("proposal-feedback", help="proposed tasks with unread human comments")
+    pf.add_argument("--json", action="store_true")
     sub.add_parser("runnable", help="exit 0 if a task can run or be contracted, 1 otherwise")
     fb = sub.add_parser("feedback", help="unread human notes on a task")
     fb.add_argument("id")
@@ -504,7 +506,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "mark-merged":
         return _main_mark_merged(args)
-    if args.cmd in ("actionable", "runnable", "feedback", "ack"):
+    if args.cmd in ("actionable", "runnable", "feedback", "ack", "proposal-feedback"):
         from factory import feedback
 
         forwarded = ["--board", str(args.board)] if args.board else []

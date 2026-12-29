@@ -22,12 +22,13 @@ case "$BOARD" in
   *) echo "the board path must be absolute: $BOARD" >&2; exit 2 ;;
 esac
 
-# Discovery: once per weekday, propose typed work; nothing runs without your approval.
+# Discovery: once per weekday (and when the watcher sees a human comment on a proposal),
+# answer proposal comments and propose typed work; nothing runs without your approval.
 "$ORCA" automations create \
   --name "factory: discover opportunities" \
   --trigger weekdays --time 08:00 --timezone "$TZ_NAME" \
   --provider opencode --repo "$REPO" --disabled --json \
-  --prompt "export KANVAS_BOARD=$BOARD. Planning model for this run: check .factory/run model_routing select --role planner (use the factory-planner profile when available). Follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code. This runs unattended: never use interactive question tools."
+  --prompt "export KANVAS_BOARD=$BOARD. Planning model for this run: check .factory/run model_routing select --role planner (use the factory-planner profile when available). First run .factory/run kanvas_sync proposal-feedback: answer or revise every proposed task with unread human comments as section 1a of the discover-opportunities skill describes (do not approve or execute proposals), and acknowledge the notes you handled with .factory/run kanvas_sync ack <ID>. Then follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code. This runs unattended: never use interactive question tools."
 
 # Execution: hourly as a safety net, and immediately when the watcher sees the human act on the
 # board (see factory-watcher.sh). Runs only if a task is ready to start or to resume.
