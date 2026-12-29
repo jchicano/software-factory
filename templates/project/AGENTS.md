@@ -16,7 +16,7 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 
 ## Starting a session
 - Serve the board and keep it running: `python .agents/skills/kanvas/kanvas.py serve` (it attaches to a Kanvas already running for another project).
-- If Orca runs the factory automations here, check that the execution automation and its watcher are running.
+- If Orca or T3 Code runs the factory automations here, check that the execution trigger and its watcher are running.
 - Be proactive: when the board or a watcher is down, say so and offer to start it. Ask before enabling automations, YOLO, or login services.
 
 ## Non-negotiable rules

@@ -13,7 +13,7 @@ A short map; the details live in `docs/`. Read only what your task needs.
 ## First run after cloning
 Start the moving parts and be explicit about it:
 - Serve the board and keep it running: in a project, `python3 .agents/skills/kanvas/kanvas.py serve` (one Kanvas server holds every board; `serve -b <kanvas.json>` adds another project's board).
-- Create the Orca automations and the watcher, then ask the human what to enable: `templates/orca/README.md`.
+- Set up the ADE automations and reactive watcher (Orca in `templates/orca/README.md`, or T3 Code in `templates/t3/README.md`), then ask the human what to enable.
 - Ask before enabling automations, turning on YOLO, or installing something at login. Never leave them running silently.
 
 ## Code

@@ -1,6 +1,6 @@
 # software-factory
 
-A personal, autonomous software factory: it understands one or more projects, proposes changes, and carries them out. You do not write prompts. You supervise from a panel: the Kanvas board, the needs-you digest, and Orca. A reactive watcher starts the work as soon as you act on the board.
+A personal, autonomous software factory: it understands one or more projects, proposes changes, and carries them out. You do not write prompts. You supervise from a panel: the Kanvas board, the needs-you digest, and your ADE (Orca or T3 Code). A reactive watcher starts the work as soon as you act on the board.
 
 ## The two parts
 
@@ -10,7 +10,7 @@ A personal, autonomous software factory: it understands one or more projects, pr
 | Layer | Tool | Role |
 |---|---|---|
 | Governance | [Kanvas](https://github.com/XMihura/Kanvas) | `kanvas.json` + CLI + dependency graph in the browser. You approve proposals, review finished work, and use YOLO to release whole chains. |
-| Orchestration | [Orca](https://orca.dev/) | Scheduled automations; each run gets its own worktree. |
+| Orchestration | [Orca](https://orca.dev/) or [T3 Code](https://t3.codes/) | Scheduled runs and isolated worktrees (ADE-agnostic engine). |
 | Execution | [OpenCode](https://opencode.ai/) + [RTK](https://github.com/rtk-ai/rtk) | The agent works under strict permissions; RTK compresses command output. |
 | Quality | Deterministic CI + [Open Code Review](https://github.com/alibaba/open-code-review) | `make check` replaces your manual review; OCR provides the second opinion. |
 | Merge | `factory-gate` | Decides based on how hard the change is to undo. |
@@ -91,7 +91,7 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 
 1. **Install.** `python -m factory.bootstrap ../my-project --name "My project" --kanvas`. The project gets the engine under `.factory/`, the skills, `factory.policy.json`, the Kanvas board, and the `factory-*` workflows.
 2. **Choose models.** Optionally add a `models` section to `factory.policy.json` (planner, coder, escalated coder, reviewer), then run `.factory/run model_routing validate` and `.factory/run model_routing sync-opencode`. `bootstrap --update` runs the same sync on an existing `opencode.json`. See [docs/opencode-setup.md](docs/opencode-setup.md).
-3. **Automate.** Create the Orca automations with `templates/orca/factory-automations.sh`, then run the reactive watcher from `templates/orca/factory-watcher.sh` so an approval, a comment, or a task sent back starts the execution automation without waiting for the hourly run. See [templates/orca/README.md](templates/orca/README.md).
+3. **Automate (choose Orca or T3 Code).** For Orca, create the automations with `templates/orca/factory-automations.sh` and run `templates/orca/factory-watcher.sh` ([templates/orca/README.md](templates/orca/README.md)). For T3 Code, use `templates/t3/factory-t3-run.sh`, `templates/t3/factory-watcher.sh`, and optional `templates/t3/t3.json` ([templates/t3/README.md](templates/t3/README.md)). Either way, an approval, a comment, or a task sent back starts work without waiting for the hourly run.
 4. **Check readiness.** `.factory/run doctor` reports the engine, the board, the lessons file, the workflows, and the tasks the loop stopped. `needs_you` adds a `Doctor:` note when the engine, the board, or the lessons file is broken.
 
 ## Continuous integration
@@ -113,6 +113,7 @@ A target project gets two workflows:
 - [Task contract](docs/task-contract.md)
 - [Decisions](docs/DECISIONS.md)
 - [Orca automations and the watcher](templates/orca/README.md)
+- [T3 Code threads, scheduling, and the watcher](templates/t3/README.md)
 
 ## Layout
 
@@ -139,7 +140,8 @@ skills/                  discover-opportunities, execute-contract, verify-and-pr
 templates/
   project/               AGENTS.md, factory.policy.json, .factory/run launcher, .factory/sync-kanvas
   opencode/              opencode.json (strict permissions + reviewer subagent) and setup.sh (RTK + OCR)
-  orca/                  scheduled automations and the reactive watcher
+  orca/                  scheduled automations and the reactive watcher (Orca)
+  t3/                    thread runner, reactive watcher, and t3.json (T3 Code)
   github-workflows/      factory-ci.yml and factory-gate.yml
 examples/dummy-service/  pilot: an order service with the factory already installed
 docs/                    architecture, contract, merge policy, OpenCode, Kanvas, loop, decisions, and screenshots

@@ -44,6 +44,11 @@ from factory.kanvas_sync import load_board, ready_tasks
 from factory.loop_common import LoopError, board_path, iso, project_root, read_json, state_dir, write_json
 
 DEFAULT_TRIGGER = "orca automations run {automation}"
+T3_DEFAULT_TRIGGER = "sh {runner} {project} execute"
+ADE_TRIGGERS: dict[str, str] = {
+    "orca": DEFAULT_TRIGGER,
+    "t3": T3_DEFAULT_TRIGGER,
+}
 
 
 def watcher_path(root: Path) -> Path:
@@ -102,11 +107,41 @@ def detect(previous: dict[str, dict[str, Any]], current: dict[str, dict[str, Any
     return events
 
 
-def trigger_command(template: str, automation: str | None) -> list[str]:
+def resolve_t3_runner(project: Path | None, runner: str | None) -> str:
+    if runner:
+        return runner
+    if project is not None:
+        candidate = project / "templates" / "t3" / "factory-t3-run.sh"
+        if candidate.is_file():
+            return str(candidate)
+    raise LoopError(
+        "the t3 trigger needs a runner script: pass --runner, set FACTORY_T3_RUNNER, "
+        "pass --trigger, or use templates/t3/factory-watcher.sh"
+    )
+
+
+def trigger_command(
+    template: str,
+    automation: str | None,
+    *,
+    project: Path | None = None,
+    board: Path | None = None,
+    runner: str | None = None,
+) -> list[str]:
     if "{automation}" in template:
         if not automation:
             raise LoopError("the trigger needs an automation id: pass --automation or set FACTORY_ORCA_AUTOMATION")
         template = template.replace("{automation}", automation)
+    if "{runner}" in template:
+        template = template.replace("{runner}", shlex.quote(resolve_t3_runner(project, runner)))
+    if "{project}" in template:
+        if project is None:
+            raise LoopError("the trigger needs a project directory")
+        template = template.replace("{project}", shlex.quote(str(project)))
+    if "{board}" in template:
+        if board is None:
+            raise LoopError("the trigger needs a board path")
+        template = template.replace("{board}", shlex.quote(str(board)))
     return shlex.split(template)
 
 
@@ -120,6 +155,7 @@ def check_once(
     cooldown: float,
     now: float | None = None,
     runner: Any = None,
+    t3_runner: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     root = project_root(board_file)
     clock = time.time() if now is None else now
@@ -178,7 +214,7 @@ def check_once(
     if last is not None and clock - float(last) < cooldown:
         result["decision"] = "cooldown"
         return 0, result
-    command = trigger_command(trigger, automation)
+    command = trigger_command(trigger, automation, project=root, board=board_file, runner=t3_runner)
     result["command"] = shlex.join(command)
     if dry_run:
         result["decision"] = "would-trigger"
@@ -209,8 +245,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="check once and exit (default)")
     mode.add_argument("--interval", type=float, help="keep watching, checking every N seconds")
-    parser.add_argument("--trigger", default=os.environ.get("FACTORY_TRIGGER", DEFAULT_TRIGGER))
+    parser.add_argument(
+        "--ade",
+        choices=tuple(ADE_TRIGGERS),
+        default=os.environ.get("FACTORY_ADE", "orca"),
+        help="ADE preset when --trigger is not given (default: orca)",
+    )
+    parser.add_argument("--trigger", default=os.environ.get("FACTORY_TRIGGER"))
     parser.add_argument("--automation", default=os.environ.get("FACTORY_ORCA_AUTOMATION"))
+    parser.add_argument("--runner", default=os.environ.get("FACTORY_T3_RUNNER"), help="path to factory-t3-run.sh")
     parser.add_argument("--dry-run", action="store_true", help="report without triggering or writing state changes")
     parser.add_argument("--debounce", type=float, default=10.0, help="seconds the board must stay unchanged")
     parser.add_argument("--cooldown", type=float, default=60.0, help="minimum seconds between two triggers")
@@ -239,13 +282,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         while True:
+            trigger = args.trigger or ADE_TRIGGERS[args.ade]
             code, result = check_once(
                 board,
-                trigger=args.trigger,
+                trigger=trigger,
                 automation=args.automation,
                 dry_run=args.dry_run,
                 debounce=args.debounce,
                 cooldown=args.cooldown,
+                t3_runner=args.runner,
             )
             if args.interval is None or result["decision"] != "idle" or code:
                 report(code, result)

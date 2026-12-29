@@ -1,6 +1,6 @@
 # The task loop: attempts, stalls, budgets, recovery, and lessons
 
-The human supervises from a panel: the Kanvas board, the needs-you digest, and Orca. The loop is
+The human supervises from a panel: the Kanvas board, the needs-you digest, and the ADE (Orca or T3 Code). The loop is
 built so that every stop reaches that panel by itself, with a short reason and a link to the
 evidence. Nobody has to write a prompt to find out what happened.
 
@@ -113,8 +113,7 @@ to the digest.
 
 ## Reacting to the board
 `watcher` watches `kanvas.json` and starts the execution automation when you approve a task,
-turn YOLO on, send a task back, or leave a note, instead of waiting for the hourly run. See
-`templates/orca/README.md` for setup.
+turn YOLO on, send a task back, or leave a note, instead of waiting for the hourly run. See `templates/orca/README.md` (Orca) or `templates/t3/README.md` (T3 Code, `--ade t3`) for setup.
 
 `kanvas_sync actionable` tells the agent what to do next: tasks ready to start, and tasks ready
 to resume because you replied, with your unread notes. A reply on a stopped task (STALL, BUDGET,

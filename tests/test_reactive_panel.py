@@ -447,3 +447,45 @@ def test_watcher_cli(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert watcher.main(["--board", str(project / "none" / "kanvas.json")]) == 2
     with pytest.raises(SystemExit):
         watcher.main([*board, "--debounce", "-1"])
+
+
+def test_t3_trigger_command_and_ade_preset(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    runner = project / "custom-t3-run.sh"
+    runner.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    cmd = watcher.trigger_command(
+        watcher.ADE_TRIGGERS["t3"],
+        None,
+        project=project,
+        board=board_file(project),
+        runner=str(runner),
+    )
+    assert cmd == ["sh", str(runner), str(project), "execute"]
+
+    with pytest.raises(Exception, match="runner script"):
+        watcher.trigger_command(watcher.ADE_TRIGGERS["t3"], None, project=project)
+
+    board = ["--board", str(board_file(project))]
+    assert watcher.main([*board, "--once", "--ade", "t3", "--runner", str(runner)]) == 0
+    edit_board(project, "FT-01", state="todo")
+    capsys.readouterr()
+    assert (
+        watcher.main(
+            [
+                *board,
+                "--once",
+                "--ade",
+                "t3",
+                "--runner",
+                str(runner),
+                "--dry-run",
+                "--debounce",
+                "0",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["decision"] == "would-trigger"
+    assert "custom-t3-run.sh" in out["command"] and "execute" in out["command"]

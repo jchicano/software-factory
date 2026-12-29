@@ -14,7 +14,7 @@
 | `needs_you` | `factory/needs_you.py` | One digest of everything waiting on a human |
 | Skills | `skills/` -> the project's `.agents/skills/` | The agent protocol: discover, execute, verify |
 | OpenCode | the project's `opencode.json` | Execute with permissions that block destructive actions |
-| Orca | automations | When work runs and in which worktree |
+| ADE (Orca or T3 Code) | `templates/orca/` or `templates/t3/` | When work runs and in which worktree |
 | `make check` | the project's Makefile | The deterministic gate |
 | `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
 | `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
@@ -33,7 +33,7 @@
 `bootstrap` copies `factory/` into each project's `.factory/factory/` and adds the `.factory/run` launcher. Workflows and agents then need nothing installed and no access to this repo (which is private), and each project's history records the engine version it uses. `bootstrap --check` detects outdated copies.
 
 ## Engine independence
-Contracts, skills, policy, and Kanvas sync do not depend on OpenCode: the engine only shows up in `opencode.json` and in the Orca automations. Switching to another worker (pi, for example) means changing those two templates.
+Contracts, skills, policy, and Kanvas sync do not depend on OpenCode or on a specific ADE: they only show up in `opencode.json` and in `templates/orca/` or `templates/t3/`. Switching ADE or worker means changing those templates.
 
 ## Loop security
 - The gate uses `pull_request_target` and takes the policy, classifier, and workflow from the base branch, so a PR cannot lower its own risk. It never runs code from the PR.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- macOS launchd agent: checks the Kanvas board every 10 seconds and triggers T3 Code.
+     Replace PROJECT and FACTORY_DIR, then:
+       cp templates/t3/com.factory.t3-watcher.plist ~/Library/LaunchAgents/
+       launchctl load ~/Library/LaunchAgents/com.factory.t3-watcher.plist
+     A StartInterval job runs the watcher once repeatedly; the state file prevents repeats. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.factory.t3-watcher</string>
+  <key>WorkingDirectory</key>
+  <string>PROJECT</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>FACTORY_DIR/templates/t3/factory-watcher.sh</string>
+    <string>PROJECT</string>
+    <string>once</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>10</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>PROJECT/.factory/state/watcher.log</string>
+  <key>StandardErrorPath</key>
+  <string>PROJECT/.factory/state/watcher.log</string>
+</dict>
+</plist>

@@ -1,0 +1,16 @@
+# systemd user service: keeps the Kanvas board watcher running for T3 Code.
+# Replace PROJECT and FACTORY_DIR, then:
+#   mkdir -p ~/.config/systemd/user
+#   cp templates/t3/factory-t3-watcher.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now factory-t3-watcher
+[Unit]
+Description=Factory Kanvas board watcher (T3 Code)
+
+[Service]
+WorkingDirectory=PROJECT
+ExecStart=/bin/sh FACTORY_DIR/templates/t3/factory-watcher.sh PROJECT 5
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

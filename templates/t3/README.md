@@ -1,0 +1,70 @@
+# T3 Code: threads, worktrees, and the reactive watcher
+
+[T3 Code](https://t3.codes/) is an alternative ADE / control plane to Orca. The factory engine stays ADE-agnostic: T3 Code starts isolated git worktree threads on your host and drives the installed OpenCode CLI, while Kanvas, contracts, `make check`, and `factory-gate` stay identical.
+
+## Prerequisites
+
+1. **T3 Code** installed on the host machine (`curl -fsSL https://t3.codes/install.sh | sh` or `npx t3@latest`), with the server running (`t3 serve` or `t3 service install`).
+2. **OpenCode 2.0.18+** installed and authenticated (`opencode auth login`), enabled under **Settings -> Providers** in T3 Code.
+   - Do not mix OpenCode 1.x and 2.x on the same machine: OpenCode 2 converts the shared database on first run.
+   - Run `.factory/run doctor` to check that the installed `opencode --version` matches the project's `opencode.json` (v2).
+3. **Full access permission mode** for unattended runs:
+   - In T3 Code, OpenCode's **Auto** mode behaves like **Supervised** and pauses for approval.
+   - Keep **Full access** enabled for factory threads (**Settings -> Threads -> New threads -> Permissions**).
+   - Safety in unattended mode comes from the explicit `deny` rules in `opencode.json` (v2) — no force-push, no push to `main`/`master`, no `gh pr merge`, no `rm -rf`, no edits to `.github/`, `.factory/`, `factory.policy.json`, `opencode.json`, or `kanvas.json`.
+
+## Running a role on demand
+
+`templates/t3/factory-t3-run.sh` drives `t3 thread start` for all three factory roles:
+
+```sh
+templates/t3/factory-t3-run.sh "$PWD" execute          # prechecks runnable, picks coder model, chains up to 3 tasks
+templates/t3/factory-t3-run.sh "$PWD" discover         # picks planner model, proposes up to 5 contracts
+templates/t3/factory-t3-run.sh "$PWD" digest           # runs needs_you; opens a local thread only when action is needed
+DRY_RUN=1 templates/t3/factory-t3-run.sh "$PWD" execute
+```
+
+- `execute` and `discover` pass `--worktree <base-branch>` (defaults to the current HEAD branch or `master`). T3 Code creates its worktree on a `t3/...` branch; the `execute-contract` skill creates and pushes `factory/<TASK-ID>` itself.
+- `digest` is read-only and passes `--local`, so it does not create a worktree.
+- `KANVAS_BOARD` is passed inside the prompt pointing at `$PWD/kanvas.json` in the main checkout, so every worktree writes to the same live board.
+- Set `T3_WAIT=1` to pass `--wait` and block until the thread finishes (exit `1` on failure/stop, `2` when waiting for input).
+
+## Reacting to the board (watcher)
+
+Run the watcher next to the main checkout so approvals, YOLO changes, comments, and tasks returned from review start a T3 Code execution thread immediately:
+
+```sh
+templates/t3/factory-watcher.sh "$PWD"        # foreground, checks every 5 s
+templates/t3/factory-watcher.sh "$PWD" once   # one check, for cron
+DRY_RUN=1 templates/t3/factory-watcher.sh "$PWD" once
+```
+
+Or call the engine directly with `--ade t3` (or `FACTORY_ADE=t3`):
+
+```sh
+.factory/run watcher --once --ade t3 --board "$PWD/kanvas.json" --runner "<path-to-software-factory>/templates/t3/factory-t3-run.sh"
+```
+
+To keep it running at login, use `templates/t3/com.factory.t3-watcher.plist` (macOS launchd, every 10 seconds) or `templates/t3/factory-t3-watcher.service` (Linux systemd user service). Replace `PROJECT` and `FACTORY_DIR` first, and ask before installing login services.
+
+## Scheduling discovery and the digest
+
+You have two options for scheduled runs (discovery weekdays at 08:00, digest weekdays at 18:00, and an optional hourly `execute` safety net):
+
+1. **T3 Code Scheduled tasks** (**Settings -> Scheduled tasks**): create one task per role targeting your project with the OpenCode provider and the same prompts used in `templates/t3/factory-t3-run.sh`.
+2. **Host cron / launchd** calling `factory-t3-run.sh` directly (works on any headless server):
+
+```cron
+0 8  * * 1-5  /path/to/software-factory/templates/t3/factory-t3-run.sh /path/to/project discover
+0 *  * * *    /path/to/software-factory/templates/t3/factory-t3-run.sh /path/to/project execute
+0 18 * * 1-5  /path/to/software-factory/templates/t3/factory-t3-run.sh /path/to/project digest
+```
+
+## Optional project actions (`t3.json`)
+
+Copy `templates/t3/t3.json` to a target project's root (never put secrets in it). It sets `defaultThreadEnvMode: "worktree"` and adds one-click scripts in T3 Code's scripts menu for **Factory doctor**, **Needs you digest**, **Kanvas board**, and **Run make check** (validated against `https://t3.codes/schema/t3.json`).
+
+## Limitations and notes
+
+- T3 Code's **Durable Workflows** (`~/.t3/workflows/*.ts`) are a Labs feature; this repo does not ship a `.ts` workflow template yet because the schedule API is still evolving. Use **Scheduled tasks** or cron/launchd with `factory-t3-run.sh`.
+- `t3 thread start` flags and `t3.json` fields were verified against the official `pingdotgg/t3code` user documentation and `https://t3.codes/schema/t3.json`.
