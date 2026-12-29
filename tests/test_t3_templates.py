@@ -1,0 +1,122 @@
+"""T3 Code helper templates: automatic settling of finished factory threads."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from support import ROOT
+
+SETTLE = ROOT / "templates" / "t3" / "factory-t3-settle.sh"
+WATCHER = ROOT / "templates" / "t3" / "factory-watcher.sh"
+
+
+def fake_t3(tmp_path: Path, threads: list[dict[str, object]]) -> tuple[Path, Path]:
+    log = tmp_path / "t3-calls.log"
+    script = tmp_path / "t3"
+    payload = json.dumps(threads)
+    script.write_text(
+        f"""#!/bin/sh
+printf '%s\\n' "$*" >> {log}
+if [ "$1" = "thread" ] && [ "$2" = "list" ]; then
+  cat <<'JSON'
+{payload}
+JSON
+  exit 0
+fi
+if [ "$1" = "thread" ] && [ "$2" = "settle" ]; then
+  printf '{{"settled":true}}\\n'
+  exit 0
+fi
+exit 1
+""",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return script, log
+
+
+def factory_threads() -> list[dict[str, object]]:
+    return [
+        {"threadId": "factory-done", "title": "factory: discover opportunities", "status": "completed"},
+        {"threadId": "factory-running", "title": "factory: execute contracts", "status": "running"},
+        {
+            "threadId": "factory-waiting",
+            "title": "factory: needs you digest",
+            "status": "completed",
+            "waitingForInput": True,
+        },
+        {
+            "threadId": "factory-pending",
+            "title": "factory: execute contracts",
+            "status": "completed",
+            "pendingRequestCount": 1,
+        },
+        {"threadId": "factory-failed", "title": "factory: discover opportunities", "status": "failed"},
+        {
+            "threadId": "factory-settled",
+            "title": "factory: discover opportunities",
+            "status": "completed",
+            "settled": True,
+        },
+        {"threadId": "human", "title": "My own thread", "status": "completed"},
+    ]
+
+
+def run(script: Path, *args: str, t3: Path) -> subprocess.CompletedProcess[str]:
+    env = {**os.environ, "T3": str(t3)}
+    return subprocess.run([str(script), *args], env=env, capture_output=True, text=True, check=False)
+
+
+def test_settle_only_completed_factory_threads(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    t3, log = fake_t3(tmp_path, factory_threads())
+    result = run(SETTLE, str(project), t3=t3)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "settled factory-done\n"
+    settles = [line for line in log.read_text(encoding="utf-8").splitlines() if line.startswith("thread settle ")]
+    assert settles == ["thread settle factory-done --json"]
+
+
+def test_settle_dry_run_and_disabled_by_dry_run_env(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    t3, log = fake_t3(tmp_path, factory_threads())
+    result = run(SETTLE, str(project), "--dry-run", t3=t3)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "would settle factory-done\n"
+    env = {**os.environ, "T3": str(t3), "DRY_RUN": "1"}
+    result = subprocess.run([str(SETTLE), str(project)], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0 and "would settle factory-done" in result.stdout
+    assert "thread settle" not in log.read_text(encoding="utf-8")
+
+
+def test_settle_tolerates_unavailable_t3(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    t3 = tmp_path / "missing-t3"
+    result = run(SETTLE, str(project), t3=t3)
+    assert result.returncode == 0 and result.stdout == ""
+
+
+def test_watcher_once_settles_finished_threads_after_its_check(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    factory = project / ".factory"
+    factory.mkdir(parents=True)
+    runner = factory / "run"
+    log = tmp_path / "watcher-calls.log"
+    runner.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {log}\nexit 0\n', encoding="utf-8")
+    runner.chmod(0o755)
+    t3, t3_log = fake_t3(tmp_path, factory_threads())
+    result = run(WATCHER, str(project), "once", t3=t3)
+    assert result.returncode == 0, result.stderr
+    assert "watcher --once --ade t3" in log.read_text(encoding="utf-8")
+    assert "thread settle factory-done --json" in t3_log.read_text(encoding="utf-8")
+    t3_log.write_text("", encoding="utf-8")
+    env = {**os.environ, "T3": str(t3), "DRY_RUN": "1"}
+    result = subprocess.run([str(WATCHER), str(project), "once"], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert "thread settle" not in t3_log.read_text(encoding="utf-8")

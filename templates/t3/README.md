@@ -48,6 +48,15 @@ Or call the engine directly with `--ade t3` (or `FACTORY_ADE=t3`):
 
 The `--ade t3` preset runs `discover` for unread comments on proposals and `execute` for approved work. If both change in the same board update, it starts both threads.
 
+Finished factory threads are **settled automatically** so the sidebar stays clean: `templates/t3/factory-t3-settle.sh` settles threads titled `factory: ...` only when they are `completed`, not waiting for input, and not already settled. Running, failed, or waiting threads stay in Active. `factory-watcher.sh` runs a settle sweep after each `once` check and every 30 seconds while watching continuously. To run it by hand:
+
+```sh
+templates/t3/factory-t3-settle.sh "$PWD"
+DRY_RUN=1 templates/t3/factory-t3-settle.sh "$PWD"
+```
+
+Set `FACTORY_T3_AUTOSETTLE=0` to disable automatic settling, or `FACTORY_T3_SETTLE_INTERVAL` to change the sweep interval. A settled thread is still searchable in T3's Settled section, and a new message brings it back to Active.
+
 To keep it running at login, use `templates/t3/com.factory.t3-watcher.plist` (macOS launchd, every 10 seconds) or `templates/t3/factory-t3-watcher.service` (Linux systemd user service). Replace `PROJECT` and `FACTORY_DIR` first, and ask before installing login services.
 
 ## Scheduling discovery and the digest
