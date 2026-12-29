@@ -92,16 +92,16 @@ case "$MODE" in
     TASK=$(first_actionable_task)
     MODEL=$(select_model coder "$TASK")
     PROMPT="export KANVAS_BOARD=$BOARD. First run .factory/run recover --all --apply; if a task in doing still needs continue, push or open-pr, resume it on its factory/<ID> branch before anything else. Then contract the tasks that need one: run .factory/run kanvas_sync needs-contract --state proposed,todo. For each listed task (at most 3 per run), read it and the code it touches, then write or repair its factory-contract (goal, inputs, output, constraints, done_when, reversibility_tier) from the description: for a proposed task revise it with python .agents/skills/kanvas/kanvas.py edit <ID> --desc <text> -m \"Added factory-contract\"; for an approved task add the contract as a note with python .agents/skills/kanvas/kanvas.py --as factory-planner note <ID> --stdin. If the description is too vague to write done_when criteria, note the question on the board and skip it. Then run .factory/run kanvas_sync actionable. Before each attempt, choose the coding model with .factory/run model_routing select --role coder --task <ID> and record it with attempts start --model. If a task is ready to resume, take the first one, read its human notes, and continue it on its existing factory/<ID> branch; otherwise take the first task ready to start. Follow the execute-contract skill, then the verify-and-pr skill. Acknowledge the human notes you handled with .factory/run kanvas_sync ack <ID>. Then chain: run this whole flow again with the next ready task, up to 3 tasks per run, and stop early when nothing is ready, when a task stops (stall, budget, blocked) or when you asked the human a question. This runs unattended: never use interactive question tools; ask the human on the Kanvas board and stop."
-    set -- "$T3" thread start "$PROJECT" "$PROMPT" --worktree "$BASE_BRANCH" --provider "$PROVIDER" --title "factory: execute contracts"
-    if [ -n "$MODEL" ]; then set -- "$@" --model "$MODEL"; fi
+    set -- "$T3" thread start "$PROJECT" "$PROMPT" --worktree "$BASE_BRANCH" --title "factory: execute contracts"
+    if [ -n "$MODEL" ]; then set -- "$@" --provider "$PROVIDER" --model "$MODEL"; fi
     if [ -n "$WAIT_FLAG" ]; then set -- "$@" "$WAIT_FLAG"; fi
     run_t3 "$@"
     ;;
   discover)
     MODEL=$(select_model planner)
     PROMPT="export KANVAS_BOARD=$BOARD. Planning model for this run: check .factory/run model_routing select --role planner (use the factory-planner profile when available). First run .factory/run kanvas_sync proposal-feedback: answer or revise every proposed task with unread human comments as section 1a of the discover-opportunities skill describes (do not approve or execute proposals), and acknowledge the notes you handled with .factory/run kanvas_sync ack <ID>. Then follow the discover-opportunities skill: analyze the repo, propose at most 5 tasks with contracts in Kanvas using .factory/run kanvas_sync propose, and stop. Do not edit code. This runs unattended: never use interactive question tools."
-    set -- "$T3" thread start "$PROJECT" "$PROMPT" --worktree "$BASE_BRANCH" --provider "$PROVIDER" --title "factory: discover opportunities"
-    if [ -n "$MODEL" ]; then set -- "$@" --model "$MODEL"; fi
+    set -- "$T3" thread start "$PROJECT" "$PROMPT" --worktree "$BASE_BRANCH" --title "factory: discover opportunities"
+    if [ -n "$MODEL" ]; then set -- "$@" --provider "$PROVIDER" --model "$MODEL"; fi
     if [ -n "$WAIT_FLAG" ]; then set -- "$@" "$WAIT_FLAG"; fi
     run_t3 "$@"
     ;;
@@ -114,7 +114,7 @@ case "$MODE" in
       exit 0
     fi
     PROMPT="export KANVAS_BOARD=$BOARD. Run .factory/run needs_you and reply with its output exactly as printed, adding nothing. Do not change any file, task, or pull request."
-    set -- "$T3" thread start "$PROJECT" "$PROMPT" --local --provider "$PROVIDER" --title "factory: needs you digest"
+    set -- "$T3" thread start "$PROJECT" "$PROMPT" --title "factory: needs you digest"
     if [ -n "$WAIT_FLAG" ]; then set -- "$@" "$WAIT_FLAG"; fi
     run_t3 "$@"
     ;;
