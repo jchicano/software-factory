@@ -83,6 +83,7 @@ def plan_files(project_name: str) -> list[Planned]:
         Planned(".factory/sync-kanvas", _read("templates/project/sync-kanvas"), managed=True, executable=True),
         Planned(".factory/.gitignore", b"work/\nstate/\nruns/\n__pycache__/\n", managed=True),
         Planned(".factory/lessons.md", _read("templates/project/lessons.md"), managed=False),
+        Planned("docs/VERIFY.md", _read("templates/project/docs/VERIFY.md"), managed=False),
     ]
     files += [Planned(f".factory/factory/{m}", _read(f"factory/{m}"), managed=True) for m in ENGINE_MODULES]
     files += [Planned(f".agents/skills/{s}/SKILL.md", _read(f"skills/{s}/SKILL.md"), managed=True) for s in SKILLS]

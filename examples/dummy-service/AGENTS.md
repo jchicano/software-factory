@@ -8,10 +8,15 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 ## Where things are
 - `kanvas.json`: the plan. Change it only with the Kanvas CLI or `.factory/run kanvas_sync`.
 - `factory.policy.json`: which changes merge on their own and which need a second opinion or human sign-off.
+- `docs/VERIFY.md`: how to start the app or CLI and exercise it like a user.
 - `.agents/skills/discover-opportunities/`: how to propose new work.
 - `.agents/skills/execute-contract/`: how to carry out an approved task.
 - `.agents/skills/verify-and-pr/`: how to verify and open the PR.
 - `.factory/run <module>`: deterministic tools (`contract`, `risk_gate`, `kanvas_sync`, `architecture`, `ocr_gate`).
+
+## Check your work
+- Read `docs/VERIFY.md` before verifying a change; it records how to start the real app or CLI and exercise it like a user.
+- Exercise the real surface (running CLI, API, or UI), not only unit tests, and capture the evidence it asks for.
 
 ## Non-negotiable rules
 - `make check` must be green before any PR. If it does not exist, create it before touching anything else.
