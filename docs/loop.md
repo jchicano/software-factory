@@ -106,10 +106,15 @@ times: those should become a deterministic check. The `discover-opportunities` a
 
 ## Doctor
 `.factory/run doctor` prints a short readiness report: Python, git, the vendored engine and
-whether it is up to date, the board, the lessons file, the workflows, and the tasks the loop
-stopped. Markdown by default, JSON with `--format json`; exit 1 when something is broken.
-When the engine, the board, or the lessons file is broken, `needs_you` adds a `Doctor:` note
-to the digest.
+whether it is up to date, the board, the lessons file, the workflows, the models, and the tasks
+the loop stopped. Four project-readiness checks warn with the concrete file or convention to
+add: `principles` (`docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`, or matching
+`AGENTS.md` headings), `self-check` (`docs/VERIFY.md`, a `Check your work` section in
+`AGENTS.md`, or a verify skill), `fresh-copy` (`factory-ci.yml` runs `make check`), and
+`upkeep` (scheduled discovery or upkeep documented or automated). Missing readiness pieces
+are warnings, never failures. Markdown by default, JSON with `--format json`; exit 1 when
+something is broken. When the engine, the board, or the lessons file is broken, `needs_you`
+adds a `Doctor:` note to the digest.
 
 ## Reacting to the board
 `watcher` watches `kanvas.json` and starts the execution automation when you approve a task,
