@@ -25,6 +25,13 @@
       "icon": "configure"
     },
     {
+      "name": "Open Kanvas board",
+      "command": "true",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:8765/software-factory/",
+      "autoOpenPreview": true
+    },
+    {
       "name": "Run make check",
       "command": "make check",
       "icon": "test"
