@@ -19,6 +19,20 @@ const DISCOVER_PROMPT = `export KANVAS_BOARD=${BOARD}. Planning model for this r
 
 const DIGEST_PROMPT = `export KANVAS_BOARD=${BOARD}. Run .factory/run needs_you and reply with its output exactly as printed, adding nothing. Do not change any file, task, or pull request.`;
 
+const CONTINUE_LIMIT = 2;
+const COOLDOWN_MS = 5 * 60 * 1000;
+const RECOVER_STEPS = new Set(["continue", "push", "open-pr", "finish-task"]);
+const RESULT_SCHEMA = Schema.Struct({ summary: Schema.String });
+const SUBMIT_HINT = `\n\nWhen this whole run is truly finished (chained tasks delivered, or you stopped or asked a question on the board), call t3_submit_output with {"summary": "<one line: what you delivered or why you stopped>"}. Do not call it while waiting for a reviewer subagent, CI, or another turn.`;
+
+function executePrompt(task) {
+  return `${EXECUTE_PROMPT}\n\nYour current task is ${task}. Do not end your turn until it has reached review or done on the board, or you posted a question on the board and stopped per the skill. If you started a reviewer subagent or a CI wait, wait for its result in this turn before replying.${SUBMIT_HINT}`;
+}
+
+function continuePrompt(task) {
+  return `Your previous turn ended while task ${task} still needs work. Continue in this same thread and worktree; do not create a new branch or worktree. Run .factory/run recover --all --apply, then finish the contract: verify on the real surface, push and open/update the PR, and move ${task} to review or done (or ask a question on the Kanvas board and stop). If a reviewer subagent or CI check is pending, wait for it before ending your turn. This runs unattended: never use interactive question tools.${SUBMIT_HINT}`;
+}
+
 function factoryRun(args) {
   const result = spawnSync(`${PROJECT}/.factory/run`, args, {
     cwd: PROJECT,
@@ -54,6 +68,49 @@ function activeRuns(workflowName, currentRunId, result) {
       item.id !== currentRunId &&
       (item.status === "running" || item.status === "waiting" || item.status === "paused"),
   );
+}
+
+function actionableTasks() {
+  const result = factoryRun(["kanvas_sync", "actionable", "--json"]);
+  if (result.status !== 0) return [];
+  try {
+    const data = JSON.parse(result.stdout);
+    const items = [...(data.resume ?? []), ...(data.start ?? []), ...(data.unblocked ?? [])];
+    return items.map((item) => String(item.id || "")).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function recoverableTasks() {
+  const result = factoryRun(["recover", "--all", "--format", "json"]);
+  if (result.status !== 0) return [];
+  try {
+    const rows = JSON.parse(result.stdout);
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((row) => !row.needs_you && RECOVER_STEPS.has(String(row.next_step || "")))
+      .map((row) => String(row.task || ""))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function candidateTasks() {
+  const seen = new Set();
+  const all = [];
+  for (const task of [...actionableTasks(), ...recoverableTasks()]) {
+    if (!seen.has(task)) {
+      seen.add(task);
+      all.push(task);
+    }
+  }
+  return all;
+}
+
+function taskStillNeedsWork(task) {
+  return actionableTasks().includes(task) || recoverableTasks().includes(task);
 }
 
 function modelSelection(model) {
@@ -102,39 +159,18 @@ const execute = workflow(
         }),
       },
       Effect.sync(() => {
-        const runnable = factoryRun(["kanvas_sync", "runnable"]);
-        if (runnable.status !== 0) {
+        const candidates = candidateTasks();
+        if (!candidates.length) {
           return { runnable: false, task: "", model: "", detail: "nothing ready" };
         }
-        const actionable = factoryRun(["kanvas_sync", "actionable", "--json"]);
-        if (actionable.status !== 0) {
-          return {
-            runnable: false,
-            task: "",
-            model: "",
-            detail: `actionable failed: ${actionable.stderr || actionable.stdout}`,
-          };
-        }
-        let task = "";
-        try {
-          const data = JSON.parse(actionable.stdout);
-          const items = [...(data.resume ?? []), ...(data.start ?? [])];
-          task = items[0]?.id ?? "";
-        } catch (error) {
-          return {
-            runnable: false,
-            task: "",
-            model: "",
-            detail: `invalid actionable output: ${String(error)}`,
-          };
-        }
+        const task = candidates[0];
         const model = selectModel("coder", task);
-        if (!task || !model) {
+        if (!model) {
           return {
             runnable: false,
             task,
             model,
-            detail: `no task or model selected (task=${task}, model=${model})`,
+            detail: `no coder model selected for ${task}`,
           };
         }
         return { runnable: true, task, model, detail: `task=${task} model=${model}` };
@@ -142,22 +178,62 @@ const execute = workflow(
     );
     if (!precheck.runnable) return yield* skip(precheck.detail);
 
+    const cooldown = yield* step(
+      "cooldown",
+      { returns: Schema.Boolean },
+      Effect.gen(function* () {
+        const recent = yield* runs({ workflow: EXECUTE_WORKFLOW, limit: 50 });
+        const now = Date.now();
+        const suffix = ` ${precheck.task}`;
+        return (Array.isArray(recent) ? recent : []).some(
+          (item) =>
+            item.id !== run.id &&
+            String(item.title || "").endsWith(suffix) &&
+            item.endedAt &&
+            (item.status === "completed" || item.status === "cancelled" || item.status === "failed") &&
+            now - Date.parse(item.endedAt) < COOLDOWN_MS,
+        );
+      }),
+    );
+    if (cooldown) return yield* skip(`task ${precheck.task} was attempted recently`);
+
     yield* title(`Factory execute (${SLUG}) ${precheck.task}`);
-    const result = yield* agent(
+    const first = yield* agent(
       "execute",
       agentOptions(
         {
           project: PROJECT,
-          brief: EXECUTE_PROMPT,
+          brief: executePrompt(precheck.task),
           workspace: { type: "worktree", baseRef: BASE_BRANCH },
           runtimeMode: "full-access",
           title: "factory: execute contracts",
+          returns: RESULT_SCHEMA,
+          quiet: "10 minutes",
           timeout: "6 hours",
         },
         precheck.model,
       ),
     );
-    return { task: precheck.task, model: precheck.model, reply: result.value };
+    let reply = first.value;
+    let thread = first.thread;
+    for (let turn = 1; turn <= CONTINUE_LIMIT; turn += 1) {
+      const still = yield* step(
+        `check-${turn}`,
+        { returns: Schema.Boolean },
+        Effect.sync(() => taskStillNeedsWork(precheck.task)),
+      );
+      if (!still) break;
+      const next = yield* agent(`continue-${turn}`, {
+        thread,
+        brief: continuePrompt(precheck.task),
+        returns: RESULT_SCHEMA,
+        quiet: "10 minutes",
+        timeout: "6 hours",
+      });
+      reply = next.value;
+      thread = next.thread;
+    }
+    return { task: precheck.task, model: precheck.model, reply };
   }),
 );
 
@@ -193,16 +269,18 @@ workflow(
       agentOptions(
         {
           project: PROJECT,
-          brief: DISCOVER_PROMPT,
           workspace: { type: "worktree", baseRef: BASE_BRANCH },
           runtimeMode: "full-access",
           title: "factory: discover opportunities",
+          brief: DISCOVER_PROMPT + SUBMIT_HINT,
+          returns: RESULT_SCHEMA,
+          quiet: "10 minutes",
           timeout: "2 hours",
         },
         model,
       ),
     );
-    return { reply: result.value };
+    return { result: result.value };
   }),
 );
 
@@ -244,15 +322,17 @@ workflow(
       agentOptions(
         {
           project: PROJECT,
-          brief: DIGEST_PROMPT,
+          brief: DIGEST_PROMPT + SUBMIT_HINT,
           runtimeMode: "full-access",
           title: "factory: needs you digest",
+          returns: RESULT_SCHEMA,
+          quiet: "10 minutes",
           timeout: "15 minutes",
         },
         model,
       ),
     );
-    return { reply: result.value };
+    return { result: result.value };
   }),
 );
 
