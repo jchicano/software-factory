@@ -19,7 +19,7 @@
 | `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
 | `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
 | `factory-gate.yml` | the project's `.github/workflows/` | Labeling, second opinion, and auto-merge |
-| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, per-run evidence |
+| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, per-run evidence, and the read-only outcome report (`attempts report [--format json]`) |
 | `lessons` | `factory/lessons.py`, `.factory/lessons.md` | Curated lessons captured from repeated failures |
 | `recover` | `factory/recover.py` | Crash recovery and idempotent delivery through pull requests |
 | `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed |

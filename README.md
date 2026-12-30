@@ -86,6 +86,7 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 | `python3 .agents/skills/kanvas/kanvas.py serve` | Opens the Kanvas board of a project in the browser (run it inside the project) |
 | `.factory/run needs_you` | Prints the digest of everything that waits on you |
 | `.factory/run doctor` | Prints a short readiness report for the panel |
+| `.factory/run attempts report [--format json]` | Summarises recorded attempts by outcome, stop reason, model, and task tier (read-only) |
 
 ## Quickstart
 
@@ -124,7 +125,7 @@ factory/                 engine (Python 3.10+, standard library only)
   kanvas_sync.py         reads/validates kanvas.json, writes through the official Kanvas CLI, marks merged tasks done, lists actionable work
   needs_you.py           digest of what waits on you: proposals, reviews, questions, stopped tasks, stuck or stale factory PRs
   loop_common.py         shared helpers for the task loop
-  attempts.py            attempts, stall detection, time budget, and per-run evidence
+  attempts.py            attempts, stall detection, time budget, per-run evidence, and outcome reports
   lessons.py             curated lessons captured from repeated failures
   recover.py             crash recovery and idempotent delivery through pull requests
   review_check.py        criterion-by-criterion review verdict, fail-closed

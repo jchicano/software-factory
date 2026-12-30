@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from support import DUMMY
+from support import DUMMY, write_json
 
 from factory import attempts
 from factory import loop_common as lc
@@ -214,3 +214,158 @@ def test_loop_common_helpers(tmp_path: Path) -> None:
         lc.read_json(tmp_path / "list.json")
     assert lc.git(tmp_path, "rev-parse", "HEAD") is None
     assert lc.project_root(None) == Path.cwd().resolve()
+
+
+def test_report_empty_state_is_zeroed(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("# Attempts report")
+    assert "Attempts: 0" in out
+    assert "Passed: 0" in out
+    assert "Failed: 0" in out
+    assert "Stopped: 0" in out
+    assert "Success rate: 0.0%" in out
+
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["records"] == 0 and data["skipped"] == 0 and data["attempts"] == 0
+    assert (data["passed"], data["failed"], data["stopped"], data["running"]) == (0, 0, 0, 0)
+    assert data["success_rate"] == 0.0
+    assert data["stop_reasons"] == {"stall": 0, "budget": 0, "attempts": 0, "blocked": 0}
+    assert data["models"] == {} and data["tiers"] == {}
+
+
+def write_attempt_records(project: Path) -> Path:
+    folder = project / ".factory" / "state" / "attempts"
+    folder.mkdir(parents=True)
+    write_json(
+        folder / "QA-01.json",
+        {
+            "task": "QA-01",
+            "attempts": [
+                {"number": 1, "status": "passed", "decision": "passed", "model": "model-a"},
+                {"number": 2, "status": "failed", "decision": "continue", "model": "model-b", "kind": "tests"},
+                {"number": 3, "status": "failed", "decision": "stall", "model": "model-b", "kind": "tests"},
+            ],
+            "stopped": {"decision": "stall", "reason": "same failure twice"},
+        },
+    )
+    write_json(
+        folder / "FT-01.json",
+        {
+            "task": "FT-01",
+            "attempts": [
+                {"number": 1, "status": "passed", "decision": "passed", "model": "model-a"},
+                {"number": 2, "status": "failed", "decision": "budget", "model": "model-b"},
+                {"number": 3, "status": "blocked", "decision": "blocked", "model": "model-b"},
+            ],
+            "stopped": {"decision": "blocked", "reason": "need a decision"},
+        },
+    )
+    write_json(
+        folder / "ZZ-01.json",
+        {
+            "task": "ZZ-01",
+            "tier": "tier-3-human",
+            "attempts": [{"number": 1, "status": "running", "model": "model-c"}],
+            "stopped": None,
+        },
+    )
+    return folder
+
+
+def test_report_summarises_outcomes_models_tiers_and_stop_reasons(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_attempt_records(project)
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["records"] == 3
+    assert data["attempts"] == 7
+    assert (data["passed"], data["failed"], data["stopped"], data["running"]) == (2, 1, 3, 1)
+    assert data["success_rate"] == 28.6
+    assert data["stop_reasons"] == {"stall": 1, "budget": 1, "attempts": 0, "blocked": 1}
+    # QA-01 and FT-01 resolve their tier from the board contract; ZZ-01 carries an explicit tier.
+    assert data["tiers"] == {
+        "tier-1-auto": {
+            "attempts": 3,
+            "passed": 1,
+            "failed": 1,
+            "stopped": 1,
+            "running": 0,
+            "success_rate": 33.3,
+        },
+        "tier-2-review": {
+            "attempts": 3,
+            "passed": 1,
+            "failed": 0,
+            "stopped": 2,
+            "running": 0,
+            "success_rate": 33.3,
+        },
+        "tier-3-human": {
+            "attempts": 1,
+            "passed": 0,
+            "failed": 0,
+            "stopped": 0,
+            "running": 1,
+            "success_rate": 0.0,
+        },
+    }
+    assert data["models"]["model-a"] == {
+        "attempts": 2,
+        "passed": 2,
+        "failed": 0,
+        "stopped": 0,
+        "running": 0,
+        "success_rate": 100.0,
+    }
+    assert data["models"]["model-b"] == {
+        "attempts": 4,
+        "passed": 0,
+        "failed": 1,
+        "stopped": 3,
+        "running": 0,
+        "success_rate": 0.0,
+    }
+    assert data["models"]["model-c"]["running"] == 1
+
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report"]) == 0
+    markdown = capsys.readouterr().out
+    assert "Attempts: 7" in markdown
+    assert "Passed: 2" in markdown
+    assert "Failed: 1" in markdown
+    assert "Stopped: 3" in markdown
+    assert "Success rate: 28.6%" in markdown
+    assert "- stall: 1" in markdown and "- budget: 1" in markdown and "- blocked: 1" in markdown
+    assert "| model-a | 2 | 2 | 0 | 0 | 0 | 100.0% |" in markdown
+    assert "| model-b | 4 | 0 | 1 | 3 | 0 | 0.0% |" in markdown
+    assert "| tier-1-auto | 3 | 1 | 1 | 1 | 0 | 33.3% |" in markdown
+    assert "| tier-2-review | 3 | 1 | 0 | 2 | 0 | 33.3% |" in markdown
+    assert "| tier-3-human | 1 | 0 | 0 | 0 | 1 | 0.0% |" in markdown
+
+    # Markdown output is deterministic and contains no run-time timestamps.
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report"]) == 0
+    assert capsys.readouterr().out == markdown
+
+
+def test_report_skips_malformed_records_without_crashing(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    folder = write_attempt_records(project)
+    (folder / "broken.json").write_text("{", encoding="utf-8")
+    write_json(folder / "not-a-record.json", [1, 2, 3])
+    write_json(folder / "no-attempts.json", {"task": "BAD-01", "attempts": "nope"})
+    write_json(
+        folder / "bad-entry.json",
+        {"task": "QA-02", "attempts": [{"status": "passed", "model": "model-a"}, "nope", {"model": "model-a"}]},
+    )
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["records"] == 4
+    assert data["skipped"] == 5
+    assert data["attempts"] == 8
+    assert data["passed"] == 3 and data["failed"] == 1 and data["stopped"] == 3 and data["running"] == 1
+    assert data["models"]["model-a"]["attempts"] == 3
+    assert attempts.main(["--board", str(project / "kanvas.json"), "report"]) == 0
+    markdown = capsys.readouterr().out
+    assert "Records: 4 (skipped malformed: 5)" in markdown
+    assert "Attempts: 8" in markdown
