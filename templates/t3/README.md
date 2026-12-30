@@ -30,6 +30,24 @@ DRY_RUN=1 templates/t3/factory-t3-run.sh "$PWD" execute
 - `KANVAS_BOARD` is passed inside the prompt pointing at `$PWD/kanvas.json` in the main checkout, so every worktree writes to the same live board.
 - Set `T3_WAIT=1` to pass `--wait` and block until the thread finishes (exit `1` on failure/stop, `2` when waiting for input).
 
+## Native T3 Code workflows (recommended when Workflows is on)
+
+With **Settings -> Labs -> Workflows** enabled, T3 Code can run the factory as durable server workflows with no launchd watcher and no factory threads in the sidebar:
+
+```sh
+templates/t3/factory-t3-workflows.sh "$PWD"            # installs ~/.t3/workflows/factory-<project>.ts
+t3 workflow list                                       # inspect runs
+t3 workflow show <run-id>                              # steps, agent thread id, result
+```
+
+Each project gets its own generated file and unique workflow names (`factory-<slug>-execute`, `-discover`, `-digest`). The file is a template (`templates/t3/factory-workflows.ts.tmpl`) rendered with the project path, board path, and base branch:
+
+- `execute` runs **every minute**: a shell step runs the same `kanvas_sync runnable` / `actionable --json` prechecks and selects the coder model with `model_routing`; it starts a `full-access` agent in a new worktree only when Kanvas has actionable work and no other run of that workflow is active. Nothing ready or already running ends as `skipped` and stays out of run lists. The agent thread is `workflow:<hash>`: visible and steerable from **Workflows**, hidden from the thread sidebar.
+- `discover` runs weekdays at **08:00** server local time with the planner model and a worktree.
+- `digest` runs weekdays at **18:00**, only when `needs_you --exit-nonzero-if-action-needed` reports something for the human; it runs locally (no worktree).
+
+Before switching a project to workflows, remove its old launchd/systemd watcher (for example `launchctl bootout gui/$UID/com.factory.watcher.<project>`) so the watcher and the workflow do not both start work. Workflows need the T3 server running (install `t3 service` if you want it headless), and the workflow files live in T3 home (`T3_WORKFLOWS_DIR`, `T3CODE_WORKFLOWS`, or `~/.t3/workflows`) rather than in the project repo.
+
 ## Reacting to the board (watcher)
 
 Run the watcher next to the main checkout so approvals, YOLO changes, comments on approved work, and tasks returned from review start a T3 Code execution thread immediately, and comments on a `proposed` task start a discovery (planner) thread instead (the planner answers or revises the proposal before you approve it):
@@ -92,5 +110,5 @@ Use the project's install command: `npm ci` for Node projects and `make venv` fo
 
 ## Limitations and notes
 
-- T3 Code's **Durable Workflows** (`~/.t3/workflows/*.ts`) are a Labs feature; this repo does not ship a `.ts` workflow template yet because the schedule API is still evolving. Use **Scheduled tasks** or cron/launchd with `factory-t3-run.sh`.
+- T3 Code's **Durable Workflows** (`~/.t3/workflows/*.ts`) are a Labs feature; enable them in **Settings -> Labs -> Workflows** before installing `factory-t3-workflows.sh`. On a server without the desktop app, `t3 workflow` requires the server to be running. The workflow prototype was verified against T3 Code on 2026-12-30 (durable steps, `spawnSync` prechecks, agent steps in worktrees, hidden `workflow:` threads).
 - `t3 thread start` flags and `t3.json` fields were verified against the official `pingdotgg/t3code` user documentation and `https://t3.codes/schema/t3.json`.

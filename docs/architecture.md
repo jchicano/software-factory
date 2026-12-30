@@ -14,7 +14,7 @@
 | `needs_you` | `factory/needs_you.py` | One digest of everything waiting on a human |
 | Skills | `skills/` -> the project's `.agents/skills/` | The agent protocol: discover, execute, verify |
 | OpenCode | the project's `opencode.json` | Execute with permissions that block destructive actions |
-| ADE (Orca or T3 Code) | `templates/orca/` or `templates/t3/` | When work runs and in which worktree |
+| ADE (Orca or T3 Code) | `templates/orca/` or `templates/t3/` | When work runs and in which worktree (Orca automations/watcher; T3 Code native workflows or thread watcher) |
 | `make check` | the project's Makefile | The deterministic gate |
 | `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
 | `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
