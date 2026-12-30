@@ -141,6 +141,9 @@ def test_install_workflows_renders_one_file_per_project(tmp_path: Path) -> None:
     assert json.dumps(str(project / "kanvas.json")) in text
     assert 'const SLUG = "my-project";' in text
     assert 'every("1 minute")' in text and 'daily("08:00"' in text and 'daily("18:00"' in text
+    # A task created manually without a contract must still wake the execute workflow.
+    assert '"needs-contract", "--state", "proposed,todo", "--json"' in text
+    assert "...actionableTasks(), ...contractableTasks(), ...recoverableTasks()" in text
     again = subprocess.run([str(WORKFLOWS), str(project)], env=env, capture_output=True, text=True, check=False)
     assert again.returncode == 0 and target.read_text(encoding="utf-8") == text
 
