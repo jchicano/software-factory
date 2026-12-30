@@ -218,6 +218,73 @@ def test_doctor_report(project: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert "FAIL** board" in capsys.readouterr().out
 
 
+def test_doctor_readiness_checks_warn_with_what_to_add(project: Path) -> None:
+    checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
+    for name in ("principles", "self-check", "fresh-copy", "upkeep"):
+        assert checks[name].status == "warn"
+    assert checks["principles"].detail == (
+        "missing docs/PRODUCT.md, docs/DESIGN.md, docs/SECURITY.md (or Product, Design, Security headings in "
+        "AGENTS.md): add product, design, and security principles"
+    )
+    assert "docs/VERIFY.md" in checks["self-check"].detail and "AGENTS.md" in checks["self-check"].detail
+    fresh = checks["fresh-copy"].detail
+    assert ".github/workflows/factory-ci.yml" in fresh and "make check" in fresh
+    assert "scheduled discovery or upkeep" in checks["upkeep"].detail and "README.md" in checks["upkeep"].detail
+
+    # A partial set still names only what is missing.
+    (project / "docs").mkdir()
+    (project / "docs" / "PRODUCT.md").write_text("# Product\n", encoding="utf-8")
+    checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
+    assert "docs/PRODUCT.md" not in checks["principles"].detail
+    assert "docs/DESIGN.md" in checks["principles"].detail and "docs/SECURITY.md" in checks["principles"].detail
+
+    # A workflow exists but does not run the checks yet.
+    workflows = project / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "factory-ci.yml").write_text("jobs:\n  check:\n    steps: []\n", encoding="utf-8")
+    checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
+    assert checks["fresh-copy"].status == "warn" and "does not run `make check`" in checks["fresh-copy"].detail
+
+
+def test_doctor_readiness_checks_ok_with_files(project: Path) -> None:
+    docs = project / "docs"
+    docs.mkdir()
+    for name in ("PRODUCT", "DESIGN", "SECURITY", "VERIFY"):
+        (docs / f"{name}.md").write_text(f"# {name}\n", encoding="utf-8")
+    (docs / "OPERATIONS.md").write_text("Scheduled discovery runs weekdays at 08:00.\n", encoding="utf-8")
+    workflows = project / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "factory-ci.yml").write_text(
+        "jobs:\n  check:\n    steps:\n      - run: make check\n", encoding="utf-8"
+    )
+    checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
+    assert checks["principles"].status == "ok"
+    assert checks["self-check"].status == "ok" and "docs/VERIFY.md" in checks["self-check"].detail
+    assert checks["fresh-copy"].status == "ok"
+    assert checks["upkeep"].status == "ok" and "docs/OPERATIONS.md" in checks["upkeep"].detail
+
+
+def test_doctor_readiness_checks_accept_conventions(project: Path) -> None:
+    (project / "AGENTS.md").write_text("# Map\n\n## Product\n## Design\n## Security\n", encoding="utf-8")
+    skill = project / ".agents" / "skills" / "verify"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("# Verify\n", encoding="utf-8")
+    workflows = project / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "factory-ci.yml").write_text(
+        "on:\n  schedule:\n    - cron: '0 8 * * 1-5'\njobs:\n  check:\n    steps:\n      - run: make check\n",
+        encoding="utf-8",
+    )
+    checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
+    assert checks["principles"].status == "ok"
+    assert checks["self-check"].status == "ok" and "verify skill" in checks["self-check"].detail
+    assert checks["upkeep"].status == "ok" and "factory-ci.yml" in checks["upkeep"].detail
+
+    (project / "AGENTS.md").write_text("# Map\n\n## Check your work\n", encoding="utf-8")
+    checks = {c.name: c for c in doctor.run_checks(project, project / "kanvas.json")}
+    assert checks["self-check"].status == "ok" and "Check your work" in checks["self-check"].detail
+
+
 def test_doctor_engine_and_lessons(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     engine = project / ".factory" / "factory"
     engine.mkdir(parents=True)
