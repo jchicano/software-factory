@@ -1,6 +1,6 @@
 # software-factory
 
-A personal, autonomous software factory: it understands one or more projects, proposes changes, and carries them out. You do not write prompts. You supervise from a panel: the Kanvas board, the needs-you digest, and your ADE (Orca or T3 Code). A reactive watcher starts the work as soon as you act on the board.
+A personal, autonomous software factory: it understands one or more projects, proposes changes, and carries them out. You do not write prompts. You supervise from a panel: the Kanvas board, the needs-you digest, and your ADE (Orca or T3 Code). A reactive watcher, or native T3 Code workflows where enabled, starts the work from the board.
 
 ## The two parts
 
@@ -92,7 +92,7 @@ The gate decides by how hard a change is to undo. The full rules are in `docs/me
 
 1. **Install.** `python -m factory.bootstrap ../my-project --name "My project" --kanvas`. The project gets the engine under `.factory/`, the skills, `factory.policy.json`, the Kanvas board, and the `factory-*` workflows.
 2. **Choose models.** Optionally add a `models` section to `factory.policy.json` (planner, coder, escalated coder, reviewer), then run `.factory/run model_routing validate` and `.factory/run model_routing sync-opencode`. `bootstrap --update` runs the same sync on an existing `opencode.json`. See [docs/opencode-setup.md](docs/opencode-setup.md).
-3. **Automate (choose Orca or T3 Code).** For Orca, create the automations with `templates/orca/factory-automations.sh` and run `templates/orca/factory-watcher.sh` ([templates/orca/README.md](templates/orca/README.md)). For T3 Code, use `templates/t3/factory-t3-run.sh`, `templates/t3/factory-watcher.sh`, and optional `templates/t3/t3.json` ([templates/t3/README.md](templates/t3/README.md)). Either way, an approval, a comment on approved work, or a task sent back starts work without waiting for the hourly run, and a comment on a proposal starts the planner to answer it.
+3. **Automate (choose Orca or T3 Code).** For Orca, create the automations with `templates/orca/factory-automations.sh` and run `templates/orca/factory-watcher.sh` ([templates/orca/README.md](templates/orca/README.md)). For T3 Code, the recommended path with **Settings -> Labs -> Workflows** enabled is `templates/t3/factory-t3-workflows.sh "$PWD"` ([templates/t3/README.md](templates/t3/README.md)): native durable workflows run execute every minute and discover/digest on weekdays, without launchd watchers or factory threads in the sidebar. The thread-based alternative is `templates/t3/factory-t3-run.sh`, `templates/t3/factory-watcher.sh`, and optional `templates/t3/t3.json`. Either way, work starts from the board without you writing a prompt, and a comment on a proposal starts the planner to answer it.
 4. **Check readiness.** `.factory/run doctor` reports the engine, the board, the lessons file, the workflows, and the tasks the loop stopped. `needs_you` adds a `Doctor:` note when the engine, the board, or the lessons file is broken.
 
 ## Continuous integration
@@ -142,7 +142,7 @@ templates/
   project/               AGENTS.md, factory.policy.json, .factory/run launcher, .factory/sync-kanvas
   opencode/              opencode.json (strict permissions + reviewer subagent) and setup.sh (RTK + OCR)
   orca/                  scheduled automations and the reactive watcher (Orca)
-  t3/                    thread runner, reactive watcher, and t3.json (T3 Code)
+  t3/                    native T3 workflows, thread runner, reactive watcher, and t3.json (T3 Code)
   github-workflows/      factory-ci.yml and factory-gate.yml
 examples/dummy-service/  pilot: an order service with the factory already installed
 docs/                    architecture, contract, merge policy, OpenCode, Kanvas, loop, decisions, and screenshots

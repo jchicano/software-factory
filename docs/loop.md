@@ -122,7 +122,7 @@ turn YOLO on, send a task back, or leave a note on an approved task, instead of 
 hourly run. A comment on a task that is still `proposed` is not executable work: it starts the
 planner (`discover` in T3 Code, the discovery automation in Orca), which answers or revises the
 proposal with the `discover-opportunities` skill before you approve it. See
-`templates/orca/README.md` (Orca) or `templates/t3/README.md` (T3 Code, `--ade t3`) for setup.
+`templates/orca/README.md` (Orca) or `templates/t3/README.md` (T3 Code) for setup. In T3 Code with Workflows enabled, `templates/t3/factory-t3-workflows.sh` can replace the watcher with native durable workflows: `execute` polls every minute, runs the same `kanvas_sync` prechecks, and starts an agent only when there is actionable work; `discover` and `digest` run on weekday schedules. Workflow agent threads stay out of the thread sidebar and there is no launchd service to keep alive.
 
 `kanvas_sync actionable` tells the agent what to do next: tasks ready to start, and tasks ready
 to resume because you replied, with your unread notes. `kanvas_sync proposal-feedback` lists
