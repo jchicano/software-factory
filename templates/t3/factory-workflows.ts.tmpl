@@ -82,6 +82,18 @@ function actionableTasks() {
   }
 }
 
+function contractableTasks() {
+  const result = factoryRun(["kanvas_sync", "needs-contract", "--state", "proposed,todo", "--json"]);
+  if (result.status !== 0) return [];
+  try {
+    const rows = JSON.parse(result.stdout);
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row) => String(row.id || "")).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 function recoverableTasks() {
   const result = factoryRun(["recover", "--all", "--format", "json"]);
   if (result.status !== 0) return [];
@@ -100,7 +112,7 @@ function recoverableTasks() {
 function candidateTasks() {
   const seen = new Set();
   const all = [];
-  for (const task of [...actionableTasks(), ...recoverableTasks()]) {
+  for (const task of [...actionableTasks(), ...contractableTasks(), ...recoverableTasks()]) {
     if (!seen.has(task)) {
       seen.add(task);
       all.push(task);
@@ -126,8 +138,9 @@ function agentOptions(base, model) {
 
 // ---------------------------------------------------------------------------
 // Execute: every minute, run the same prechecks as factory-t3-run.sh.
-// Only starts an agent when Kanvas has actionable work and no other run of
-// this workflow is active. Nothing ready -> skipped (hidden from run lists).
+// Only starts an agent when Kanvas has actionable, contractable or recoverable
+// work and no other run of this workflow is active. Nothing ready -> skipped
+// (hidden from run lists).
 // ---------------------------------------------------------------------------
 const execute = workflow(
   EXECUTE_WORKFLOW,
