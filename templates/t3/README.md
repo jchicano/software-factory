@@ -26,7 +26,8 @@ DRY_RUN=1 templates/t3/factory-t3-run.sh "$PWD" execute
 
 - `discover` first runs `kanvas_sync proposal-feedback` and answers or revises every proposed task with unread human comments, then proposes new tasks as usual.
 - `execute` and `discover` pass `--worktree <base-branch>` (defaults to the current HEAD branch or `master`). T3 Code creates its worktree on a `t3/...` branch; the `execute-contract` skill creates and pushes `factory/<TASK-ID>` itself.
-- `digest` is read-only and passes `--local`, so it does not create a worktree.
+- `digest` is read-only and omits `--worktree`, so it runs in the project folder and does not create a worktree.
+- `--provider` and `--model` are passed together only when `model_routing select` returns a model for the role; otherwise both are omitted so T3 Code uses the OpenCode default model.
 - `KANVAS_BOARD` is passed inside the prompt pointing at `$PWD/kanvas.json` in the main checkout, so every worktree writes to the same live board.
 - Set `T3_WAIT=1` to pass `--wait` and block until the thread finishes (exit `1` on failure/stop, `2` when waiting for input).
 
