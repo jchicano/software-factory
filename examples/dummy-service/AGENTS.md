@@ -8,6 +8,9 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 ## Where things are
 - `kanvas.json`: the plan. Change it only with the Kanvas CLI or `.factory/run kanvas_sync`.
 - `factory.policy.json`: which changes merge on their own and which need a second opinion or human sign-off.
+- `docs/PRODUCT.md`: who the product is for, goals, and what is out of scope.
+- `docs/DESIGN.md`: design rules and patterns agents should follow.
+- `docs/SECURITY.md`: threat model, trust boundaries, and security rules.
 - `.agents/skills/discover-opportunities/`: how to propose new work.
 - `.agents/skills/execute-contract/`: how to carry out an approved task.
 - `.agents/skills/verify-and-pr/`: how to verify and open the PR.

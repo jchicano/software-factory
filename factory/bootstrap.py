@@ -84,6 +84,10 @@ def plan_files(project_name: str) -> list[Planned]:
         Planned(".factory/.gitignore", b"work/\nstate/\nruns/\n__pycache__/\n", managed=True),
         Planned(".factory/lessons.md", _read("templates/project/lessons.md"), managed=False),
     ]
+    files += [
+        Planned(f"docs/{name}", _read(f"templates/project/docs/{name}"), managed=False)
+        for name in ("PRODUCT.md", "DESIGN.md", "SECURITY.md")
+    ]
     files += [Planned(f".factory/factory/{m}", _read(f"factory/{m}"), managed=True) for m in ENGINE_MODULES]
     files += [Planned(f".agents/skills/{s}/SKILL.md", _read(f"skills/{s}/SKILL.md"), managed=True) for s in SKILLS]
     files += [
