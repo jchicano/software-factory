@@ -242,3 +242,22 @@ def test_renamed_test_file_counts(repo: Path, check: str) -> None:
     git(repo, "mv", "tests/test_app.py", "tests/test_addition.py")
     commit(repo, "rename")
     assert run(repo, check, "--tests-only") == 0
+
+
+def test_json_output_ok(repo: Path, check: str, capsys: pytest.CaptureFixture[str]) -> None:
+    write(repo, "README.md", "changed\n")
+    commit(repo, "docs")
+    assert run(repo, check, "--format", "json") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["verdict"] == "ok"
+
+
+def test_json_output_fail_keeps_stdout_valid_json(repo: Path, check: str, capsys: pytest.CaptureFixture[str]) -> None:
+    write(repo, "src/app.py", "def add(a, b):\n    return a + b\n\n\ndef mul(a, b):\n    return a * b\n")
+    write(repo, "tests/test_more.py", "from app import add\n\n\ndef test_add_zero():\n    assert add(0, 0) == 0\n")
+    commit(repo, "code plus a test that does not exercise it")
+    assert run(repo, check, "--format", "json") == 1
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["verdict"] == "fail"
+    assert "TEST-INTEGRITY:" in captured.err

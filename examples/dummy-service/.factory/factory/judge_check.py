@@ -360,7 +360,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if report.verdict == "fail":
         # One short line with the reason, for anyone reading the run log from the panel.
-        print(f"{MARKER} {short_reason(report)}")
+        # In JSON mode stdout carries only the JSON document, so the marker goes to stderr.
+        stream = sys.stderr if args.format == "json" else sys.stdout
+        print(f"{MARKER} {short_reason(report)}", file=stream)
     if args.format == "json":
         print(
             json.dumps(
