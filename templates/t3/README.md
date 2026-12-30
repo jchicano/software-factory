@@ -76,6 +76,20 @@ You have two options for scheduled runs (discovery weekdays at 08:00, digest wee
 
 Copy `templates/t3/t3.json` to a target project's root (never put secrets in it). It sets `defaultThreadEnvMode: "worktree"` and adds one-click scripts in T3 Code's scripts menu for **Factory doctor**, **Needs you digest**, **Kanvas board**, and **Run make check** (validated against `https://t3.codes/schema/t3.json`).
 
+Add a setup script with `runOnWorktreeCreate: true` and `async: false` so a new thread's worktree installs its dependencies before the agent starts (T3 Code supports this natively in `t3.json`):
+
+```json
+{
+  "name": "Setup worktree",
+  "command": "npm ci",
+  "icon": "configure",
+  "runOnWorktreeCreate": true,
+  "async": false
+}
+```
+
+Use the project's install command: `npm ci` for Node projects and `make venv` for Python projects. `async: false` makes T3 Code hold the agent until the install finishes; without it the agent can run tests against a worktree with no dependencies. T3 Code skips worktree setup scripts for agent-initiated worktrees below **Full access** permission mode, so keep that mode enabled for factory threads.
+
 ## Limitations and notes
 
 - T3 Code's **Durable Workflows** (`~/.t3/workflows/*.ts`) are a Labs feature; this repo does not ship a `.ts` workflow template yet because the schedule API is still evolving. Use **Scheduled tasks** or cron/launchd with `factory-t3-run.sh`.
