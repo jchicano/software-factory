@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Prune clean git worktrees whose PRs are closed or merged.
 
-Used by the scheduled T3 workflow ``factory-cleanup`` to clean up worktrees
-for closed/merged factory PRs. Safe by design:
+Used by the scheduled T3 workflow ``factory-<slug>-cleanup`` installed by
+``templates/t3/factory-t3-workflows.sh`` to clean up worktrees for closed/merged
+factory PRs. Safe by design:
 
 - Never touches the main checkout.
 - Never removes a dirty worktree (anything ``git status --porcelain`` reports; it is listed
@@ -12,7 +13,7 @@ for closed/merged factory PRs. Safe by design:
 - Deletes a local branch only when ``git branch -d`` accepts it (already merged).
 
 Usage:
-    python3 scripts/prune_closed_worktrees.py [--dry-run] [--json] [--project PATH ...]
+    python3 scripts/prune_closed_worktrees.py --project PATH [--project PATH ...] [--dry-run] [--json]
 """
 
 from __future__ import annotations
@@ -26,12 +27,6 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
-
-DEFAULT_PROJECTS = (
-    "/Users/mac/projects/software-factory",
-    "/Users/mac/projects/home-dashboard",
-    "/Users/mac/projects/lander",
-)
 
 
 @dataclass
@@ -205,11 +200,11 @@ def process_project(project: Path, summary: Summary, *, dry_run: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--project", action="append", default=None, help="project checkout (repeatable)")
+    parser.add_argument("--project", action="append", required=True, help="project checkout (repeatable)")
     parser.add_argument("--dry-run", action="store_true", help="report what would be pruned without changing anything")
     parser.add_argument("--json", action="store_true", help="print JSON summary")
     args = parser.parse_args(argv)
-    projects = [Path(p).resolve() for p in (args.project or DEFAULT_PROJECTS)]
+    projects = [Path(p).resolve() for p in args.project]
     summary = Summary()
     for project in projects:
         process_project(project, summary, dry_run=args.dry_run)

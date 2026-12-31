@@ -8,10 +8,12 @@ const PROJECT = __PROJECT__;
 const BOARD = __BOARD__;
 const BASE_BRANCH = __BASE_BRANCH__;
 const SLUG = __SLUG__;
+const PRUNE_SCRIPT = __PRUNE_SCRIPT__;
 
 const EXECUTE_WORKFLOW = `factory-${SLUG}-execute`;
 const DISCOVER_WORKFLOW = `factory-${SLUG}-discover`;
 const DIGEST_WORKFLOW = `factory-${SLUG}-digest`;
+const CLEANUP_WORKFLOW = `factory-${SLUG}-cleanup`;
 
 const EXECUTE_PROMPT = `export KANVAS_BOARD=${BOARD}. First run .factory/run recover --all --apply; if a task in doing still needs continue, push or open-pr, resume it on its factory/<ID> branch before anything else. Then contract the tasks that need one: run .factory/run kanvas_sync needs-contract --state proposed,todo. For each listed task (at most 3 per run), read it and the code it touches, then write or repair its factory-contract (goal, inputs, output, constraints, done_when, reversibility_tier) from the description: for a proposed task revise it with python .agents/skills/kanvas/kanvas.py edit <ID> --desc <text> -m "Added factory-contract"; for an approved task add the contract as a note with python .agents/skills/kanvas/kanvas.py --as factory-planner note <ID> --stdin. If the description is too vague to write done_when criteria, note the question on the board and skip it. Then run .factory/run kanvas_sync actionable. Before each attempt, choose the coding model with .factory/run model_routing select --role coder --task <ID> and record it with attempts start --model. If a task is ready to resume, take the first one, read its human notes, and continue it on its existing factory/<ID> branch; otherwise take the first task ready to start. Follow the execute-contract skill, then the verify-and-pr skill. Acknowledge the human notes you handled with .factory/run kanvas_sync ack <ID>. Then chain: run this whole flow again with the next ready task, up to 3 tasks per run, and stop early when nothing is ready, when a task stops (stall, budget, blocked) or when you asked the human a question. This runs unattended: never use interactive question tools; ask the human on the Kanvas board and stop.`;
 
@@ -346,6 +348,61 @@ workflow(
       ),
     );
     return { result: result.value };
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Cleanup: every hour; prune this project's clean worktrees for closed or merged PRs.
+// Dirty worktrees or worktrees with open PRs are left alone and reported.
+// ---------------------------------------------------------------------------
+function cleanupLine(item) {
+  const project = String(item.project || "").split("/").pop();
+  return `${project}: ${item.path} (${item.branch || "detached"}, PR #${item.pr ?? "-"} ${item.state || ""})`.trim();
+}
+
+workflow(
+  CLEANUP_WORKFLOW,
+  {
+    version: 1,
+    payload: Tick,
+    triggers: [every("1 hour")],
+  },
+  Effect.fn(function* () {
+    yield* title(`Factory cleanup (${SLUG}): prune closed-PR worktrees`);
+    const summary = yield* step(
+      "prune",
+      {
+        returns: Schema.Struct({
+          pruned: Schema.Array(Schema.String),
+          blocked_dirty: Schema.Array(Schema.String),
+          kept_open: Schema.Array(Schema.String),
+        }),
+      },
+      Effect.sync(() => {
+        const result = spawnSync(
+          "python3",
+          [PRUNE_SCRIPT, "--project", PROJECT, "--json"],
+          { encoding: "utf8", timeout: 180000 },
+        );
+        if (result.status !== 0) {
+          throw new Error(`prune script failed: ${(result.stderr || result.stdout || "").trim()}`);
+        }
+        const data = JSON.parse(result.stdout || "{}");
+        return {
+          pruned: (data.pruned || []).map(cleanupLine),
+          blocked_dirty: (data.blocked_dirty || []).map(cleanupLine),
+          kept_open: (data.kept_open || []).map(
+            (item) => `${String(item.project || "").split("/").pop()}: ${item.branch} PR #${item.pr}`,
+          ),
+        };
+      }),
+    );
+    if (summary.pruned.length === 0) {
+      return yield* skip(
+        `nothing to prune; ${summary.kept_open.length} waiting on open PRs, ${summary.blocked_dirty.length} dirty`,
+      );
+    }
+    return summary;
   }),
 );
 

@@ -1,12 +1,13 @@
 #!/bin/sh
-# Install the factory's native T3 Code workflows (execute, discover, digest) for a project.
+# Install the factory's native T3 Code workflows (execute, discover, digest, cleanup) for a project.
 #
 # Workflows are T3 Code server files in ~/.t3/workflows (or T3CODE_WORKFLOWS/T3_WORKFLOWS_DIR).
 # They replace the launchd/systemd watcher + t3 thread start path with durable T3 runs:
 # - execute: every minute; shell precheck; starts a hidden workflow agent thread only if
-#   Kanvas has actionable work and no run of this workflow is active.
+#   Kanvas has actionable, contractable or recoverable work and no run of this workflow is active.
 # - discover: weekdays at 08:00 server local time.
 # - digest: weekdays at 18:00 server local time, only if needs_you reports action needed.
+# - cleanup: every hour; prunes this project's clean worktrees for closed or merged PRs.
 #
 # Requirements: T3 Code with Settings -> Labs -> Workflows enabled; workflows are global
 # per T3 server, so each project gets its own generated file and unique workflow names.
@@ -26,6 +27,7 @@ fi
 PROJECT=$(cd "$1" && pwd)
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 TEMPLATE="$SCRIPT_DIR/factory-workflows.ts.tmpl"
+PRUNE_SCRIPT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)/scripts/prune_closed_worktrees.py
 BOARD="$PROJECT/kanvas.json"
 
 if [ ! -f "$BOARD" ]; then
@@ -34,6 +36,10 @@ if [ ! -f "$BOARD" ]; then
 fi
 if [ ! -f "$TEMPLATE" ]; then
   echo "error: template not found: $TEMPLATE" >&2
+  exit 2
+fi
+if [ ! -f "$PRUNE_SCRIPT" ]; then
+  echo "error: prune script not found: $PRUNE_SCRIPT" >&2
   exit 2
 fi
 
@@ -53,19 +59,20 @@ else
   OUT_JSON=$OUT
 fi
 
-python3 - "$TEMPLATE" "$OUT_JSON" "$PROJECT" "$BOARD" "$BASE_BRANCH" "$SLUG" "${DRY_RUN:-0}" <<'PY'
+python3 - "$TEMPLATE" "$OUT_JSON" "$PROJECT" "$BOARD" "$BASE_BRANCH" "$SLUG" "$PRUNE_SCRIPT" "${DRY_RUN:-0}" <<'PY'
 import json
 import os
 import sys
 import tempfile
 
-template_path, out_path, project, board, base_branch, slug, dry_run = sys.argv[1:8]
+template_path, out_path, project, board, base_branch, slug, prune_script, dry_run = sys.argv[1:9]
 text = open(template_path, encoding="utf-8").read()
 replacements = {
     "__PROJECT__": json.dumps(project),
     "__BOARD__": json.dumps(board),
     "__BASE_BRANCH__": json.dumps(base_branch),
     "__SLUG__": json.dumps(slug),
+    "__PRUNE_SCRIPT__": json.dumps(prune_script),
 }
 for key, value in replacements.items():
     text = text.replace(key, value)

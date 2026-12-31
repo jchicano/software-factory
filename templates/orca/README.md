@@ -2,6 +2,8 @@
 
 Orca runs the factory without you opening terminals: each run of an automation with `--repo` opens its own worktree, so several tasks can move forward in parallel without stepping on each other.
 
+Use Orca **or** T3 Code for a project, not both: running Orca automations next to the T3 Code workflows (or the thread watcher) makes two orchestrators start work on the same board. If you switch a project, disable its Orca automations (`orca automations edit <id> --disabled`) or remove them.
+
 `factory-automations.sh` creates three **disabled** automations:
 
 | Automation | Trigger | What it does |
