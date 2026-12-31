@@ -26,7 +26,8 @@ DRY_RUN=1 templates/t3/factory-t3-run.sh "$PWD" execute
 
 - `discover` first runs `kanvas_sync proposal-feedback` and answers or revises every proposed task with unread human comments, then proposes new tasks as usual.
 - `execute` and `discover` pass `--worktree <base-branch>` (defaults to the current HEAD branch or `master`). T3 Code creates its worktree on a `t3/...` branch; the `execute-contract` skill creates and pushes `factory/<TASK-ID>` itself.
-- `digest` is read-only and passes `--local`, so it does not create a worktree.
+- `digest` is read-only and omits `--worktree`, so it runs in the project folder and does not create a worktree.
+- `--provider` and `--model` are passed together only when `model_routing select` returns a model for the role; otherwise both are omitted so T3 Code uses the OpenCode default model.
 - `KANVAS_BOARD` is passed inside the prompt pointing at `$PWD/kanvas.json` in the main checkout, so every worktree writes to the same live board.
 - Set `T3_WAIT=1` to pass `--wait` and block until the thread finishes (exit `1` on failure/stop, `2` when waiting for input).
 
@@ -75,6 +76,20 @@ You have two options for scheduled runs (discovery weekdays at 08:00, digest wee
 ## Optional project actions (`t3.json`)
 
 Copy `templates/t3/t3.json` to a target project's root (never put secrets in it). It sets `defaultThreadEnvMode: "worktree"` and adds one-click scripts in T3 Code's scripts menu for **Factory doctor**, **Needs you digest**, **Kanvas board**, and **Run make check** (validated against `https://t3.codes/schema/t3.json`).
+
+Add a setup script with `runOnWorktreeCreate: true` and `async: false` so a new thread's worktree installs its dependencies before the agent starts (T3 Code supports this natively in `t3.json`):
+
+```json
+{
+  "name": "Setup worktree",
+  "command": "npm ci",
+  "icon": "configure",
+  "runOnWorktreeCreate": true,
+  "async": false
+}
+```
+
+Use the project's install command: `npm ci` for Node projects and `make venv` for Python projects. `async: false` makes T3 Code hold the agent until the install finishes; without it the agent can run tests against a worktree with no dependencies. T3 Code skips worktree setup scripts for agent-initiated worktrees below **Full access** permission mode, so keep that mode enabled for factory threads.
 
 ## Limitations and notes
 

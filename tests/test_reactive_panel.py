@@ -620,3 +620,44 @@ def test_t3_proposal_comment_triggers_discover(project: Path, capsys: pytest.Cap
     assert out["decision"] == "would-trigger"
     assert out["roles"] == ["plan"]
     assert "custom-t3-run.sh" in out["command"] and "discover" in out["command"]
+
+
+def test_invalid_factory_ade_exits_2_without_traceback(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("FACTORY_ADE", "bogus")
+    board = ["--board", str(board_file(project))]
+    assert watcher.main([*board, "--once", "--dry-run"]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert "orca" in captured.err and "t3" in captured.err
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_empty_factory_ade_falls_back_to_orca(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], value: str
+) -> None:
+    monkeypatch.setenv("FACTORY_ADE", value)
+    board = ["--board", str(board_file(project))]
+    assert watcher.main([*board, "--once"]) == 0
+    capsys.readouterr()
+    edit_board(project, "FT-01", state="todo")
+    assert (
+        watcher.main([*board, "--once", "--dry-run", "--debounce", "0", "--format", "json", "--automation", "auto-1"])
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["decision"] == "would-trigger"
+    assert "orca automations run auto-1" in out["command"]
+
+
+def test_invalid_factory_ade_interval_does_not_crash(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("FACTORY_ADE", "bogus")
+    board = ["--board", str(board_file(project))]
+    assert watcher.main([*board, "--interval", "0.01", "--dry-run"]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert "Traceback" not in captured.err

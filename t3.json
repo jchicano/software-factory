@@ -3,6 +3,13 @@
   "defaultThreadEnvMode": "worktree",
   "scripts": [
     {
+      "name": "Setup worktree",
+      "command": "make venv",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
       "name": "Factory doctor",
       "command": "python3 -m factory.doctor",
       "icon": "debug"
@@ -16,6 +23,13 @@
       "name": "Kanvas board",
       "command": "python3 .agents/skills/kanvas/kanvas.py serve",
       "icon": "configure"
+    },
+    {
+      "name": "Open Kanvas board",
+      "command": "true",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:8765/software-factory/",
+      "autoOpenPreview": true
     },
     {
       "name": "Run make check",

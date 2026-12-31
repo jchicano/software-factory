@@ -19,12 +19,12 @@
 | `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
 | `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
 | `factory-gate.yml` | the project's `.github/workflows/` | Labeling, second opinion, and auto-merge |
-| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, per-run evidence |
+| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, per-run evidence, and the read-only outcome report (`attempts report [--format json]`) |
 | `lessons` | `factory/lessons.py`, `.factory/lessons.md` | Curated lessons captured from repeated failures |
 | `recover` | `factory/recover.py` | Crash recovery and idempotent delivery through pull requests |
 | `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed |
 | `judge_check` | `factory/judge_check.py` + `factory-ci.yml` | Tests a PR touches must be able to fail, and must not be weakened |
-| `doctor` | `factory/doctor.py` | Readiness report for the panel |
+| `doctor` | `factory/doctor.py` | Readiness report for the panel: engine, board, lessons, workflows, models, and project-readiness checks for `principles`, `self-check`, `fresh-copy`, and `upkeep` |
 | `watcher` | `factory/watcher.py` | Watches `kanvas.json`, starts the execution automation when the human approves, comments on approved work, or sends a task back, and starts the planner when the human comments on a proposal |
 | `model_routing` | `factory/model_routing.py` | Chooses the model and OpenCode profile for planning, coding, and review, escalating the coder on tier or after failures |
 | `feedback` | `factory/feedback.py` | Tasks ready to start or resume after human feedback, proposals with unread human comments (`kanvas_sync proposal-feedback`), and unread notes (`kanvas_sync actionable`) |

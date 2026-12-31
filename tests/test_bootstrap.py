@@ -25,6 +25,10 @@ def test_fresh_project_gets_everything(tmp_path: Path, capsys: pytest.CaptureFix
         assert doc.is_file()
         assert f"docs/{name}" in agents
         assert "Not applicable" in doc.read_text(encoding="utf-8")
+    verify = tmp_path / "docs" / "VERIFY.md"
+    assert verify.is_file()
+    assert "## Check your work" in agents and "docs/VERIFY.md" in agents
+    assert "Fill this for this project" in verify.read_text(encoding="utf-8")
     assert os.access(tmp_path / ".factory" / "run", os.X_OK)
     json.loads((tmp_path / "opencode.json").read_text(encoding="utf-8"))
     assert main([str(tmp_path), "--check"]) == 0
@@ -83,6 +87,21 @@ def test_docs_seeds_keep_edits_on_update_and_are_not_flagged(
     assert "kept      docs/PRODUCT.md" in out
     for name in ("PRODUCT.md", "DESIGN.md", "SECURITY.md"):
         assert (tmp_path / "docs" / name).read_text(encoding="utf-8") == f"# {name} local edit\n"
+
+
+def test_verify_guide_keeps_edits_on_update_and_is_not_flagged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([str(tmp_path)]) == 0
+    verify = tmp_path / "docs" / "VERIFY.md"
+    verify.write_text("# Local verification guide\n", encoding="utf-8")
+    capsys.readouterr()
+    assert main([str(tmp_path), "--check"]) == 0
+    assert "outdated  docs/VERIFY.md" not in capsys.readouterr().out
+    assert main([str(tmp_path), "--update"]) == 0
+    out = capsys.readouterr().out
+    assert "kept      docs/VERIFY.md" in out
+    assert verify.read_text(encoding="utf-8") == "# Local verification guide\n"
 
 
 def test_update_propagates_workflow_fixes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

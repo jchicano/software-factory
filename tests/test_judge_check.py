@@ -176,6 +176,51 @@ def test_contract_lookup_failures_fall_back_to_the_diff(repo: Path, check: str) 
     assert contract_is_test_only(repo / "kanvas.json", "QA-01") is None
 
 
+def test_test_only_diff_is_a_warning_with_a_normal_contract(
+    repo: Path, check: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(repo, "tests/test_properties.py", "def test_trivial():\n    assert True\n")
+    commit(repo, "characterization tests")
+    write_board(repo, contract_block(["Do not modify source files"]))
+    assert contract_is_test_only(repo / "kanvas.json", "QA-01") is False
+    assert run(repo, check, "--branch", "factory/QA-01", "--format", "json") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["verdict"] == "warn"
+    assert data["test_only"] is True
+    assert data["test_only_source"] == "diff"
+
+
+def test_mixed_diff_with_a_normal_contract_is_still_rejected(
+    repo: Path, check: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_board(repo, contract_block(["Do not modify source files"]))
+    write(repo, "tools/gen.py", "SEED = 1\n")
+    write(repo, "tests/test_properties.py", "def test_trivial():\n    assert True\n")
+    commit(repo, "helper and tests")
+    assert run(repo, check, "--branch", "factory/QA-01") == 1
+    assert "passes on the base" in capsys.readouterr().err
+
+
+def test_strict_still_rejects_test_only_diff_with_a_normal_contract(repo: Path, check: str) -> None:
+    write(repo, "tests/test_properties.py", "def test_trivial():\n    assert True\n")
+    commit(repo, "tests")
+    write_board(repo, contract_block(["Do not modify source files"]))
+    assert run(repo, check, "--branch", "factory/QA-01", "--strict") == 1
+
+
+def test_contract_test_only_declaration_in_goal_is_recognized(repo: Path) -> None:
+    data = {
+        "goal": "Tests only for addition",
+        "inputs": ["src/app.py"],
+        "output": "tests/test_properties.py",
+        "constraints": ["Do not change production code"],
+        "done_when": ["cmd: make check"],
+        "reversibility_tier": "tier-1-auto",
+    }
+    write_board(repo, FENCE + "factory-contract\n" + json.dumps(data) + "\n" + FENCE)
+    assert contract_is_test_only(repo / "kanvas.json", "QA-01") is True
+
+
 def test_deleted_test_file_is_rejected(repo: Path, check: str, capsys: pytest.CaptureFixture[str]) -> None:
     (repo / "tests/test_app.py").unlink()
     commit(repo, "delete a test")
@@ -242,3 +287,22 @@ def test_renamed_test_file_counts(repo: Path, check: str) -> None:
     git(repo, "mv", "tests/test_app.py", "tests/test_addition.py")
     commit(repo, "rename")
     assert run(repo, check, "--tests-only") == 0
+
+
+def test_json_output_ok(repo: Path, check: str, capsys: pytest.CaptureFixture[str]) -> None:
+    write(repo, "README.md", "changed\n")
+    commit(repo, "docs")
+    assert run(repo, check, "--format", "json") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["verdict"] == "ok"
+
+
+def test_json_output_fail_keeps_stdout_valid_json(repo: Path, check: str, capsys: pytest.CaptureFixture[str]) -> None:
+    write(repo, "src/app.py", "def add(a, b):\n    return a + b\n\n\ndef mul(a, b):\n    return a * b\n")
+    write(repo, "tests/test_more.py", "from app import add\n\n\ndef test_add_zero():\n    assert add(0, 0) == 0\n")
+    commit(repo, "code plus a test that does not exercise it")
+    assert run(repo, check, "--format", "json") == 1
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["verdict"] == "fail"
+    assert "TEST-INTEGRITY:" in captured.err
