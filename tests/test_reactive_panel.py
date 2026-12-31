@@ -180,6 +180,16 @@ def test_doing_task_with_passed_attempt_is_resumable(project: Path) -> None:
     assert resumed["QA-02"]["reason"] == "previous attempt passed; delivery unfinished"
 
 
+def test_doing_task_waiting_for_human_answer_is_not_actionable(project: Path) -> None:
+    kanvas(project, "start", "QA-02", "-m", "Plan", by="opencode")
+    assert cli_attempts(project, "start", "QA-02") == 0
+    assert cli_attempts(project, "record", "QA-02", "--status", "passed") == 0
+    kanvas(project, "ask", "QA-02", "which location picker?", by="opencode")
+    assert actionable(project)["resume"] == []
+    kanvas(project, "note", "QA-02", "use a map")
+    assert [t["id"] for t in actionable(project)["resume"]] == ["QA-02"]
+
+
 def test_runnable_accepts_actionable_or_contractable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = tmp_path / "kanvas.json"
     path.write_text(

@@ -132,6 +132,49 @@ def test_merged_pr_syncs_the_board(project: Path, capsys: pytest.CaptureFixture[
     assert plans[0]["next_step"] == "done"
 
 
+def test_reopened_after_merge_stays_in_progress(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    kanvas(project, "start", "QA-02")
+    board = json.loads((project / "kanvas.json").read_text(encoding="utf-8"))
+    task = next(t for t in board["tasks"] if t["id"] == "QA-02")
+    task["started"] = {"at": "2026-12-30T20:00:00Z", "by": "agent"}
+    task.setdefault("notes", []).append({"at": "2026-12-31T10:00:00Z", "by": "human", "text": "add a follow-up change"})
+    (project / "kanvas.json").write_text(json.dumps(board), encoding="utf-8")
+    merged = {
+        **open_pr(),
+        "state": "closed",
+        "merged": True,
+        "merge_sha": "abcdef1234",
+        "merged_at": "2026-12-30T23:44:04Z",
+    }
+    prs = prs_file(project, [merged])
+    _, plans = recover_cli(project, "QA-02", "--prs-json", prs, "--apply", capsys=capsys)
+    assert plans[0]["next_step"] == "reopened"
+    assert "reopened after the merge" in str(plans[0]["reason"])
+    assert state(project, "QA-02") == "doing"
+    assert plans[0]["applied"] == ["nothing to apply: next step is reopened"]
+
+
+def test_merged_pr_syncs_board_after_older_human_note(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    kanvas(project, "start", "QA-02")
+    board = json.loads((project / "kanvas.json").read_text(encoding="utf-8"))
+    task = next(t for t in board["tasks"] if t["id"] == "QA-02")
+    task["started"] = {"at": "2026-12-30T20:00:00Z", "by": "agent"}
+    task.setdefault("notes", []).append(
+        {"at": "2026-12-30T22:00:00Z", "by": "human", "text": "earlier note while working"}
+    )
+    (project / "kanvas.json").write_text(json.dumps(board), encoding="utf-8")
+    merged = {
+        **open_pr(),
+        "state": "closed",
+        "merged": True,
+        "merge_sha": "abcdef1234",
+        "merged_at": "2026-12-30T23:44:04Z",
+    }
+    _, plans = recover_cli(project, "QA-02", "--prs-json", prs_file(project, [merged]), "--apply", capsys=capsys)
+    assert plans[0]["next_step"] == "sync-board"
+    assert state(project, "QA-02") == "done"
+
+
 def test_duplicate_and_closed_prs_need_you(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     kanvas(project, "start", "QA-02")
     code, plans = recover_cli(
