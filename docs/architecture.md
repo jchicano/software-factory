@@ -32,6 +32,8 @@
 ## Why the engine is vendored
 `bootstrap` copies `factory/` into each project's `.factory/factory/` and adds the `.factory/run` launcher. Workflows and agents then need nothing installed and no access to this repo (which is private), and each project's history records the engine version it uses. `bootstrap --check` detects outdated copies.
 
+`bootstrap` also seeds editable project docs (`docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`) and links them from `AGENTS.md`. They are not managed: `--update` and `--check` never overwrite or flag a project's edits.
+
 ## Engine independence
 Contracts, skills, policy, and Kanvas sync do not depend on OpenCode or on a specific ADE: they only show up in `opencode.json` and in `templates/orca/` or `templates/t3/`. Switching ADE or worker means changing those templates.
 

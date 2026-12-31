@@ -20,6 +20,11 @@ def test_fresh_project_gets_everything(tmp_path: Path, capsys: pytest.CaptureFix
     assert json.loads((tmp_path / "kanvas.json").read_text(encoding="utf-8"))["title"] == "Demo"
     agents = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
     assert agents.startswith("# Demo") and KANVAS_LINE in agents and FACTORY_LINE in agents
+    for name in ("PRODUCT.md", "DESIGN.md", "SECURITY.md"):
+        doc = tmp_path / "docs" / name
+        assert doc.is_file()
+        assert f"docs/{name}" in agents
+        assert "Not applicable" in doc.read_text(encoding="utf-8")
     verify = tmp_path / "docs" / "VERIFY.md"
     assert verify.is_file()
     assert "## Check your work" in agents and "docs/VERIFY.md" in agents
@@ -66,6 +71,22 @@ def test_existing_files_are_kept_and_updates_are_explicit(tmp_path: Path, capsys
     assert (tmp_path / "factory.policy.json").read_text(encoding="utf-8") == "{}\n"  # seed: not overwritten
     assert main([str(tmp_path), "--force"]) == 0
     assert (tmp_path / "AGENTS.md").read_text(encoding="utf-8").startswith("# " + tmp_path.name)
+
+
+def test_docs_seeds_keep_edits_on_update_and_are_not_flagged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([str(tmp_path)]) == 0
+    for name in ("PRODUCT.md", "DESIGN.md", "SECURITY.md"):
+        (tmp_path / "docs" / name).write_text(f"# {name} local edit\n", encoding="utf-8")
+    capsys.readouterr()
+    assert main([str(tmp_path), "--check"]) == 0
+    assert "outdated  docs/" not in capsys.readouterr().out
+    assert main([str(tmp_path), "--update"]) == 0
+    out = capsys.readouterr().out
+    assert "kept      docs/PRODUCT.md" in out
+    for name in ("PRODUCT.md", "DESIGN.md", "SECURITY.md"):
+        assert (tmp_path / "docs" / name).read_text(encoding="utf-8") == f"# {name} local edit\n"
 
 
 def test_verify_guide_keeps_edits_on_update_and_is_not_flagged(
