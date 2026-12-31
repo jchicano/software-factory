@@ -148,3 +148,10 @@ current design; decisions 17 onward record what changed after that.
 - **Status:** current (2026-12-29)
 - **Decision:** unread human notes on a task in `proposed` are planner work, not execution work. `kanvas_sync proposal-feedback` lists them, `discover-opportunities` answers or revises the proposal and acknowledges the notes, the watcher triggers the planner (`discover` in T3 Code, the discovery automation in Orca) instead of `execute`, and `needs_you` shows unread comments next to the proposal waiting for approval. Approving with an unanswered comment still starts `execute`, which reads the note as part of the contract.
 - **Why:** a comment on an unapproved proposal asks about the plan; running `execute` would bypass the human approval gate, while ignoring the comment leaves the human without an answer until the next scheduled discovery.
+
+
+## 27. Native T3 Code workflows for the T3 orchestration path
+- **Status:** current (2026-12-30)
+- **Decision:** when T3 Code has Settings -> Labs -> Workflows enabled, `templates/t3/factory-t3-workflows.sh` installs one generated workflow file per project in T3 home (`~/.t3/workflows/factory-<slug>.ts`). `execute` polls every minute with a `step` precheck (`kanvas_sync runnable`, `kanvas_sync actionable --json`, `model_routing select`) and starts a `full-access` agent in a worktree only when work is ready and no run of that workflow is active; `discover` and `digest` run weekdays at 08:00 and 18:00 server local time. Workflow agent threads are `workflow:<hash>` and stay out of the T3 thread sidebar. Replace the launchd/systemd watcher for that project when installing the workflows.
+- **Why:** native T3 workflows are durable, survive restarts, deduplicate with skip-on-no-work runs, and remove the launchd dependency and sidebar noise of `t3 thread start`, while keeping the engine ADE-agnostic and the board as the source of truth.
+- **Where:** `templates/t3/factory-workflows.ts.tmpl`, `templates/t3/factory-t3-workflows.sh`, `templates/t3/README.md`, `scripts/prune_closed_worktrees.py` (the hourly per-project cleanup workflow).
