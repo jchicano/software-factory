@@ -28,7 +28,11 @@ def test_fresh_project_gets_everything(tmp_path: Path, capsys: pytest.CaptureFix
     verify = tmp_path / "docs" / "VERIFY.md"
     assert verify.is_file()
     assert "## Check your work" in agents and "docs/VERIFY.md" in agents
-    assert "Fill this for this project" in verify.read_text(encoding="utf-8")
+    assert ".agents/skills/correct/" in agents
+    assert (tmp_path / ".agents" / "skills" / "correct" / "SKILL.md").is_file()
+    verify_text = verify.read_text(encoding="utf-8")
+    assert "Fill this for this project" in verify_text
+    assert "## Fast inner loop" in verify_text and "## Browser QA" in verify_text
     assert os.access(tmp_path / ".factory" / "run", os.X_OK)
     json.loads((tmp_path / "opencode.json").read_text(encoding="utf-8"))
     assert main([str(tmp_path), "--check"]) == 0

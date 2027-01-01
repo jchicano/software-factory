@@ -44,6 +44,12 @@ Auto-merge and branch protection are not available for private repositories on G
 
 Without branch protection, GitHub does not block manual merges of failing PRs; the gate itself only merges commits whose `factory-ci` run is green.
 
+## Post-merge verification
+`factory-ci.yml` also runs on pushes to the default branch, so `make check` is the post-merge
+smoke: a broken merge shows up on `master`/`main` immediately. More expensive staging QA and
+automatic revert PRs are not part of the default policy; add them per project only when the
+project has a real staging environment and credentials. Undoing a merge is always a revert PR.
+
 ## Kanvas sync after a merge
 
 When a `factory/<TASK-ID>` PR is merged, its task becomes `done` in `kanvas.json` on the default branch, through `.factory/sync-kanvas`:

@@ -33,5 +33,10 @@ python -m factory.contract validate contracts/*.json
 python -m factory.contract progress contract.json -o PROGRESS.md
 ```
 
+For a task that changes tests, CI, linting, or tooling, add a non-functional time criterion to
+`done_when` next to the behavior criterion, for example
+`"check: make check finishes in under 60s on this machine (before: 102s; after: 17.5s)"`, and
+measure it in `evidence.md`. A slower inner loop needs a measured reason.
+
 ## PROGRESS.md
-The agent's durable notepad for a task (in `.factory/work/<ID>/`, kept out of git): a contract summary, criteria as a checklist, plan, work done, a table of failed attempts (stall rule: the same failure twice in a row means stop), evidence, and learnings. Learnings that keep coming back should become deterministic checks.
+The agent's durable notepad for a task (in `.factory/work/<ID>/`, kept out of git): a contract summary, criteria as a checklist, plan, work done, a table of failed attempts (stall rule: the same failure twice in an attempt window means stop), evidence, and learnings. Learnings that keep coming back should become deterministic checks; a human correction becomes one with the `correct` skill and is recorded with `attempts record --check`.

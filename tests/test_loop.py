@@ -231,7 +231,7 @@ def test_report_empty_state_is_zeroed(project: Path, capsys: pytest.CaptureFixtu
     assert data["records"] == 0 and data["skipped"] == 0 and data["attempts"] == 0
     assert (data["passed"], data["failed"], data["stopped"], data["running"]) == (0, 0, 0, 0)
     assert data["success_rate"] == 0.0
-    assert data["stop_reasons"] == {"stall": 0, "budget": 0, "attempts": 0, "blocked": 0}
+    assert data["stop_reasons"] == {"stall": 0, "budget": 0, "attempts": 0, "blocked": 0, "replan": 0}
     assert data["models"] == {} and data["tiers"] == {}
 
 
@@ -284,7 +284,7 @@ def test_report_summarises_outcomes_models_tiers_and_stop_reasons(
     assert data["attempts"] == 7
     assert (data["passed"], data["failed"], data["stopped"], data["running"]) == (2, 1, 3, 1)
     assert data["success_rate"] == 28.6
-    assert data["stop_reasons"] == {"stall": 1, "budget": 1, "attempts": 0, "blocked": 1}
+    assert data["stop_reasons"] == {"stall": 1, "budget": 1, "attempts": 0, "blocked": 1, "replan": 0}
     # QA-01 and FT-01 resolve their tier from the board contract; ZZ-01 carries an explicit tier.
     assert data["tiers"] == {
         "tier-1-auto": {
