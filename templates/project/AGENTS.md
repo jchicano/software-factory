@@ -14,6 +14,7 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 - `docs/VERIFY.md`: how to start the app or CLI and exercise it like a user.
 - `.agents/skills/discover-opportunities/`: how to propose new work.
 - `.agents/skills/execute-contract/`: how to carry out an approved task.
+- `.agents/skills/correct/`: how to turn a human correction into a deterministic check.
 - `.agents/skills/verify-and-pr/`: how to verify and open the PR.
 - `.factory/run <module>`: deterministic tools (`contract`, `risk_gate`, `kanvas_sync`, `architecture`, `ocr_gate`, `needs_you`, `attempts`, `lessons`, `recover`, `review_check`, `judge_check`, `doctor`).
 - `.factory/lessons.md`: curated lessons with evidence; a lesson that keeps coming back should become a deterministic check.
@@ -30,5 +31,6 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 ## Non-negotiable rules
 - `make check` must be green before any PR. If it does not exist, create it before touching anything else.
 - Never edit or weaken the test that judges your change; if the test is wrong, stop and note it in Kanvas.
-- The same failure twice in a row: stop, leave a note on the task, and wait.
+- The same failure twice in an attempt window: stop, leave a note on the task, and wait.
+- A human correction becomes a deterministic check (follow the `correct` skill before coding again); record it with `attempts record --check`. A second human correction stops the task for a replan; do not retry blindly.
 - No secrets in the repo, no `git push --force`, and no changes to `.github/` or `factory.policy.json` without an approved tier-3 task.

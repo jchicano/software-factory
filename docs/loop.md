@@ -10,7 +10,7 @@ The agent records the start and the end of every attempt:
 ```bash
 .factory/run attempts start QA-02
 .factory/run attempts record QA-02 --status failed --kind tests --message "test_total fails" --log check.log
-.factory/run attempts record QA-02 --status passed
+.factory/run attempts record QA-02 --status passed --check "tests/test_total.py fails without the fix"
 ```
 
 The history is stored in `.factory/state/attempts/QA-02.json`, next to the board, so it survives
@@ -19,24 +19,47 @@ crashes and is shared by every worktree when `KANVAS_BOARD` points at the main c
 resumed instead of counting a new one.
 
 ## Stall and budget
-- **STALL**: an attempt fails with the same failure as the one before it. Two failures are the
-  same when they have the same kind and the same first line after ignoring numbers, timings, and
-  addresses.
+- **STALL**: an attempt fails with a failure already seen in the current attempt window: same
+  kind and same first line after ignoring numbers, timings, and addresses, even if another
+  failure happened in between. A failure repeated after a different one is still the same wall.
 - **BUDGET**: the task used its time (`--budget-minutes`, default 90, counted over attempts) or
   its attempts (`--max-attempts`, default 4).
 - **BLOCKED**: the agent recorded `--status blocked` because it needs a decision.
+- **REWORK** (second human correction): see the next section.
 
 When a task stops, the loop posts the reason on the task. If the task is in progress, it uses the
 Kanvas `ask` command, so the board shows the task as "waiting for the human" with the reason and
-the evidence path, for example: `STALL: the same failure happened twice in a row (tests: ...).
-Evidence: .factory/runs/QA-02/a2-...`. `needs_you` lists open questions and stopped tasks.
+the evidence path, for example: `STALL: the same failure happened again in this attempt window
+(tests: ...). Evidence: .factory/runs/QA-02/a2-...`. `needs_you` lists open questions and
+stopped tasks.
 Your reply on the board unblocks the task by itself: the next `kanvas_sync actionable` clears the stop and starts a fresh budget and attempt window. `.factory/run attempts reset QA-02` does the same by hand when you want to clear a stop without leaving a note.
 
 Exit codes: 0 continue, 3 stopped, 2 usage or state error.
 
+## Human corrections and rework
+A human correction is a return from review (`review -> todo`), a human note on a task in
+`review`, or a correction note after work started (not an answer to an agent's `Question:`).
+Corrections are recorded in the attempt state and counted separately from machine failures.
+
+- **First correction:** accepted. The task is marked `needs_check`, and `kanvas_sync actionable`
+  says "human correction: turn it into a check with the correct skill". Follow the `correct`
+  skill: identify the mistake class, add the highest-level check that prevents it
+  (architecture/policy, types/lint/CI, behavior test), prove it fails on the old code, and record
+  it with `attempts record <ID> --status passed --check "<what enforces it and how you proved it>"`.
+  The loop rejects a passing attempt without `--check` while a correction is pending. Human
+  correction notes are also captured as lesson candidates, so the same class repeating across
+  tasks becomes a lesson and later a proposed check.
+- **Second correction (`--max-corrections`, default 2):** stops the task with `REWORK` instead of
+  starting another blind attempt. The board question lists the choices: turn the correction into
+  a deterministic check, split or rewrite the contract, change the approach or model, or abandon.
+  The task is not offered to the agent until the human decides. A new human reply on the board or
+  `.factory/run attempts replan <ID> [--note "..."]` clears the stop and starts a fresh attempt
+  and correction window (the earlier corrections stay in the history). `needs_you` lists the task
+  as needing a replan.
+
 ## Evidence
 Each attempt writes `.factory/runs/<TASK>/a<n>-<time>/`:
-- `run.json`: status, timings, branch and commit, kind, message, decision, and the previous failure;
+- `run.json`: status, timings, branch and commit, kind, message, decision, check added, and the previous failure;
 - `output.log`: the command output, when `--log` is given;
 - `SUMMARY.md`: a one-screen summary.
 
@@ -98,11 +121,23 @@ requests with failing checks".
 
 ## Lessons
 `.factory/lessons.md` is committed with the project. Each lesson has an id, a status
-(`active` or `superseded`, with dates), and evidence. Failed attempts are captured as candidates
-automatically; when the same failure happens in two different tasks, or three times, it becomes a
-lesson with all its evidence. `lessons check-candidates` lists active lessons seen at least three
-times: those should become a deterministic check. The `discover-opportunities` and
-`execute-contract` skills read the lessons.
+(`active` or `superseded`, with dates), and evidence. Failed attempts and human review
+corrections are captured as candidates automatically; when the same failure or correction class
+happens in two different tasks, or three times, it becomes a lesson with all its evidence.
+`lessons check-candidates` lists active lessons seen at least three times: those should become a
+deterministic check. The `discover-opportunities` and `execute-contract` skills read the lessons,
+and `skills/correct/SKILL.md` turns a correction into a check at the highest level that works.
+
+## Verification loop
+The verification guide (`docs/VERIFY.md`) records the fast inner loop (targeted tests/lint while
+iterating, full `make check` before recording an attempt or opening a PR, and current gate time),
+the critical user journeys, the browser QA flow and what to capture, and what must never break.
+The `verify-and-pr` skill keeps tests lean (behavior, not implementation-coupled or fake mocks),
+fast (measure and fix a slow loop), and robust (browser QA evidence for UI flows, property/fuzz
+tests where an invariant fits). `discover-opportunities` proposes closing those gaps from
+measurements, and tasks that change tests or tooling carry a time criterion in their contract.
+CI (`factory-ci.yml`) runs the gate on pull requests and on pushes to the default branch, so a
+broken post-merge change is visible before it grows.
 
 ## Doctor
 `.factory/run doctor` prints a short readiness report: Python, git, the vendored engine and
@@ -129,7 +164,9 @@ to resume because you replied, with your unread notes. `kanvas_sync proposal-fee
 proposals with unread human comments for the planner. A reply on a stopped task (STALL, BUDGET,
 BLOCKED) unblocks it: the stop is cleared, the budget and attempt window start again, and the
 next failure is not compared with the one before your reply. Every earlier attempt stays in
-`.factory/runs/`, and the unblock is recorded in the attempt state. The same reply turns the
+`.factory/runs/`, and the unblock is recorded in the attempt state. A REWORK stop is the
+exception: the correction that triggered it is already handled, so the task stays parked until a
+new human reply or `attempts replan <ID>`. The same reply turns the
 digest entry from "waiting for your answer" into "Answered by you, waiting for the agent to
 resume". Once the agent acknowledges the notes (`kanvas_sync ack <ID>`) or writes a note of its
 own, the task leaves that list. The digest also shows unread comments on proposals next to the

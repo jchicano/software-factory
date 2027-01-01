@@ -51,7 +51,7 @@ ENGINE_MODULES = (
     "watcher.py",
     "model_routing.py",
 )
-SKILLS = ("discover-opportunities", "execute-contract", "verify-and-pr")
+SKILLS = ("discover-opportunities", "execute-contract", "correct", "verify-and-pr")
 WORKFLOWS = ("factory-ci.yml", "factory-gate.yml")
 KANVAS_LINE = "Plan and track work on the Kanvas board; follow .agents/skills/kanvas/SKILL.md."
 FACTORY_LINE = (

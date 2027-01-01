@@ -12,15 +12,16 @@
 | Contract | Kanvas task description (`factory-contract` block) | What to do and how it is proven |
 | `kanvas_sync` | `factory/kanvas_sync.py` | Validate the board, list ready tasks, extract contracts, write through the Kanvas CLI, mark merged tasks done |
 | `needs_you` | `factory/needs_you.py` | One digest of everything waiting on a human |
-| Skills | `skills/` -> the project's `.agents/skills/` | The agent protocol: discover, execute, verify |
+| Skills | `skills/` -> the project's `.agents/skills/` | The agent protocol: discover, execute, correct, verify |
+| `docs/VERIFY.md` | project docs | Fast inner loop, critical journeys, browser QA and evidence; the verification loop as part of the environment |
 | OpenCode | the project's `opencode.json` | Execute with permissions that block destructive actions |
 | ADE (Orca or T3 Code) | `templates/orca/` or `templates/t3/` | When work runs and in which worktree (Orca automations/watcher; T3 Code native workflows or thread watcher) |
 | `make check` | the project's Makefile | The deterministic gate |
 | `risk_gate` | `factory/risk_gate.py` + `factory.policy.json` | The change's tier, with reasons |
 | `ocr_gate` | `factory/ocr_gate.py` | Verdict of the second opinion |
 | `factory-gate.yml` | the project's `.github/workflows/` | Labeling, second opinion, and auto-merge |
-| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, per-run evidence, and the read-only outcome report (`attempts report [--format json]`) |
-| `lessons` | `factory/lessons.py`, `.factory/lessons.md` | Curated lessons captured from repeated failures |
+| `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, human-correction window (`REWORK`/`replan`, `--check`), per-run evidence, and the read-only outcome report (`attempts report [--format json]`) |
+| `lessons` | `factory/lessons.py`, `.factory/lessons.md` | Curated lessons captured from repeated failures and human review corrections |
 | `recover` | `factory/recover.py` | Crash recovery and idempotent delivery through pull requests |
 | `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed |
 | `judge_check` | `factory/judge_check.py` + `factory-ci.yml` | Tests a PR touches must be able to fail, and must not be weakened |
