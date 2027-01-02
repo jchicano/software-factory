@@ -33,4 +33,5 @@ Software factory: tasks run as contracts; follow .agents/skills/execute-contract
 - Never edit or weaken the test that judges your change; if the test is wrong, stop and note it in Kanvas.
 - The same failure twice in an attempt window: stop, leave a note on the task, and wait.
 - A human correction becomes a deterministic check (follow the `correct` skill before coding again); record it with `attempts record --check`. A second human correction stops the task for a replan; do not retry blindly.
+- Independent review rounds are capped per attempt (default 2, `review_check` exits 3 on the last failed round): stop and ask the human instead of another fix-and-review loop.
 - No secrets in the repo, no `git push --force`, and no changes to `.github/` or `factory.policy.json` without an approved tier-3 task.

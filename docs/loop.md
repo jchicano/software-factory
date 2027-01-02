@@ -105,6 +105,16 @@ FACTORY_REVIEW: FAIL
 only if every criterion is answered once and passes, and the final verdict is PASS. Otherwise it
 fails, and with `--task` it posts the problems on the board as a question.
 
+## Capped review rounds
+Each `review_check` call with `--task` on a task with an open attempt counts one independent
+review round on that attempt (`--max-review-rounds` on `attempts start`, default 2). A failed
+round below the cap exits 1 and posts the findings so the agent can fix them and run another
+round. On the last allowed round, a failed review exits 3, closes the attempt as blocked and
+stops the task on the board with the findings; the agent must stop and wait for the human instead
+of starting another fix-and-review loop. A passing review exits 0 and keeps the round count in
+the attempt evidence (`run.json`, `SUMMARY.md`). Without an open attempt the check is untracked
+and keeps the old exit 1 behavior.
+
 ## Test integrity
 CI runs test integrity on pull requests as its own job, `test-integrity`. It copies the test
 files the PR adds or changes onto the base commit and runs `make check` there; if that passes,

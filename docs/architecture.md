@@ -23,7 +23,7 @@
 | `attempts` | `factory/attempts.py` | Attempt history, stall detection, time budget, human-correction window (`REWORK`/`replan`, `--check`), per-run evidence, and the read-only outcome report (`attempts report [--format json]`) |
 | `lessons` | `factory/lessons.py`, `.factory/lessons.md` | Curated lessons captured from repeated failures and human review corrections |
 | `recover` | `factory/recover.py` | Crash recovery and idempotent delivery through pull requests |
-| `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed |
+| `review_check` | `factory/review_check.py` | Criterion-by-criterion review verdict, fail-closed; counts review rounds per attempt and stops for the human on the last failed round |
 | `judge_check` | `factory/judge_check.py` + `factory-ci.yml` | Tests a PR touches must be able to fail, and must not be weakened |
 | `doctor` | `factory/doctor.py` | Readiness report for the panel: engine, board, lessons, workflows, models, and project-readiness checks for `principles`, `self-check`, `fresh-copy`, and `upkeep` |
 | `watcher` | `factory/watcher.py` | Watches `kanvas.json`, starts the execution automation when the human approves, comments on approved work, or sends a task back, and starts the planner when the human comments on a proposal |
