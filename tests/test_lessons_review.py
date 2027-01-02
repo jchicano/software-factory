@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 from support import DUMMY
@@ -210,3 +211,131 @@ def test_review_cli_usage_errors(project: Path, monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr("sys.stdin", io.StringIO(PASSING))
     assert rc.main(["--contract", str(contract), "--review", "-"]) == 0
+
+
+def start_attempt(project: Path, task: str = "QA-03", **kw: int) -> None:
+    from datetime import datetime, timezone
+
+    from factory import attempts
+
+    code, _ = attempts.start(
+        project,
+        project / "kanvas.json",
+        task,
+        90,
+        4,
+        datetime.now(timezone.utc),
+        None,
+        kw.get("max_corrections", attempts.DEFAULT_MAX_CORRECTIONS),
+        kw.get("max_review_rounds", attempts.DEFAULT_MAX_REVIEW_ROUNDS),
+    )
+    assert code == 0
+
+
+def attempt_record(project: Path, task: str = "QA-03") -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(
+        (project / ".factory/state/attempts" / f"{task}.json").read_text(encoding="utf-8")
+    )
+    return data
+
+
+def test_review_rounds_are_capped_and_stop_for_the_human(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    start_attempt(project)
+    contract = contract_file(project)
+    review = project / "review.txt"
+    review.write_text(PASSING.replace("2: PASS", "2: FAIL"), encoding="utf-8")
+    base = [
+        "--contract",
+        str(contract),
+        "--review",
+        str(review),
+        "--task",
+        "QA-03",
+        "--board",
+        str(project / "kanvas.json"),
+        "--evidence",
+        "review-1.txt",
+    ]
+    assert rc.main(base) == 1
+    capsys.readouterr()
+    record = attempt_record(project)
+    assert record["attempts"][-1]["review_rounds"] == 1
+    assert record["attempts"][-1]["status"] == "running"
+
+    # The second failed review uses the last allowed round and stops the task.
+    assert rc.main([*base, "--format", "json"]) == 3
+    data = json.loads(capsys.readouterr().out)
+    assert data["passed"] is False
+    assert data["tracking"]["rounds"] == 2 and data["tracking"]["decision"] == "stopped"
+    assert data["tracking"]["max_review_rounds"] == 2
+    record = attempt_record(project)
+    assert record["attempts"][-1]["status"] == "blocked"
+    assert record["attempts"][-1]["review_rounds"] == 2
+    assert record["stopped"]["decision"] == "blocked"
+    assert "after 2 round(s)" in record["stopped"]["reason"]
+    assert "Evidence: review-1.txt" in record["stopped"]["reason"]
+    board = json.loads((project / "kanvas.json").read_text(encoding="utf-8"))
+    note = next(t for t in board["tasks"] if t["id"] == "QA-03")["notes"][-1]["text"]
+    assert note.startswith("Needs you: BLOCKED: independent review still failed after 2 round(s)")
+    assert "review-1.txt" in note
+    # The task is stopped: a new attempt cannot start until the human replies.
+    from datetime import datetime, timezone
+
+    from factory import attempts
+
+    code, result = attempts.start(project, project / "kanvas.json", "QA-03", 90, 4, datetime.now(timezone.utc))
+    assert code == attempts.EXIT_STOPPED and result["decision"] == "blocked"
+
+
+def test_a_passing_second_review_round_is_accepted(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    start_attempt(project)
+    contract = contract_file(project)
+    review = project / "review.txt"
+    review.write_text(PASSING.replace("2: PASS", "2: FAIL"), encoding="utf-8")
+    base = [
+        "--contract",
+        str(contract),
+        "--review",
+        str(review),
+        "--task",
+        "QA-03",
+        "--board",
+        str(project / "kanvas.json"),
+    ]
+    assert rc.main(base) == 1
+    capsys.readouterr()
+    review.write_text(PASSING, encoding="utf-8")
+    assert rc.main([*base, "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["passed"] is True and data["tracking"]["rounds"] == 2
+    record = attempt_record(project)
+    assert record["attempts"][-1]["review_rounds"] == 2
+    assert record["attempts"][-1]["status"] == "running"
+    assert record["stopped"] is None
+
+
+def test_review_round_limit_can_be_configured_and_validated(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from factory import attempts
+
+    start_attempt(project, max_review_rounds=1)
+    contract = contract_file(project)
+    review = project / "review.txt"
+    review.write_text(PASSING.replace("2: PASS", "2: FAIL"), encoding="utf-8")
+    base = [
+        "--contract",
+        str(contract),
+        "--review",
+        str(review),
+        "--task",
+        "QA-03",
+        "--board",
+        str(project / "kanvas.json"),
+    ]
+    assert rc.main(base) == 3
+    capsys.readouterr()
+    record = attempt_record(project)
+    assert record["max_review_rounds"] == 1
+    assert record["attempts"][-1]["review_rounds"] == 1
+    assert record["stopped"]["decision"] == "blocked"
+    board = ["--board", str(project / "kanvas.json")]
+    assert attempts.main([*board, "start", "QA-02", "--max-review-rounds", "0"]) == 2

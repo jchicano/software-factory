@@ -152,6 +152,8 @@ def test_install_workflows_renders_one_file_per_project(tmp_path: Path) -> None:
     assert '"claim"' in text and 'kanvasRun(["start", precheck.task])' in text
     # Human corrections become checks; a REWORK stop waits for the human's replan decision.
     assert "follow the correct skill" in text and "--check" in text and "REWORK/replan" in text
+    # Internal review rounds are capped: the prompt tells the agent to stop when review_check exits 3.
+    assert "review_check exits 3" in text and "do not loop on a third review" in text
     again = subprocess.run([str(WORKFLOWS), str(project)], env=env, capture_output=True, text=True, check=False)
     assert again.returncode == 0 and target.read_text(encoding="utf-8") == text
 
